@@ -95,7 +95,15 @@ export function buildHomes(M, q, ctx) {
     /* padló, falak belül, mennyezet */
     { const fg = new THREE.PlaneGeometry(W, D); fg.rotateX(-Math.PI / 2); put('floor', fg, mid, .012, D / 2); }
     { const wg = (len, u, v, ry) => { const geo = new THREE.PlaneGeometry(len, ch); geo.attributes.uv.array.forEach((a, i, arr) => { if (i % 2 === 0) arr[i] = a * len / 3.2; }); put('wallIn', geo, u, ch / 2, v, ry); };
-      wg(D, .012, D / 2, ROT_L); wg(D, W - .012, D / 2, -ROT_L); wg(W, mid, D - .012, 0);
+      wg(D, .012, D / 2, ROT_L); wg(D, W - .012, D / 2, -ROT_L);
+      // hátsó fal: a bal sarokban ajtó a Szókertbe (udvar)
+      { const a0 = h.yd0 - h.ix0, a1 = h.yd1 - h.ix0, dh = h.ydh;
+        for (const [u0, u1, y0, y1] of [[0, a0, 0, ch], [a0, a1, dh, ch], [a1, W, 0, ch]]) {
+          const geo = new THREE.PlaneGeometry(u1 - u0, y1 - y0), uv = geo.attributes.uv.array, pa = geo.attributes.position;
+          for (let i = 0; i < pa.count; i++) { uv[i * 2] = (u0 + (pa.getX(i) + (u1 - u0) / 2)) / 3.2; uv[i * 2 + 1] = 1 - (ch - (y0 + pa.getY(i) + (y1 - y0) / 2)) / ch; }
+          put('wallIn', geo, (u0 + u1) / 2, (y0 + y1) / 2, D - .012, 0);
+        }
+        bx('wood', a0 - .1, dh, D - .06, a1 + .1, dh + .14, D); bx('wood', a0 - .1, 0, D - .06, a0, dh, D); bx('wood', a1, 0, D - .06, a1 + .1, dh, D); }
       // a homlokzat belső oldala: darabokból, az ajtó és a két ablak körül (a lábazat-sáv a helyén marad)
       const dw = h.dw, wl = (mid - dw) / 2, wr = (mid + dw + W) / 2;
       for (const [u0, u1, y0, y1] of [[0, wl - .5, 0, ch], [wl - .5, wl + .5, 0, 1.25], [wl - .5, wl + .5, 2.15, ch], [wl + .5, mid - dw, 0, ch], [mid - dw, mid + dw, 2.55, ch], [mid + dw, wr - .5, 0, ch], [wr - .5, wr + .5, 0, 1.25], [wr - .5, wr + .5, 2.15, ch], [wr + .5, W, 0, ch]]) {
@@ -154,9 +162,9 @@ export function buildHomes(M, q, ctx) {
       trig('flowerpot', 1.6, 1.4);
     }
     if (has('palm')) {
-      const u = .7, v = D - .7; lathe('terra', [[0, 0], [.3, 0], [.38, .5], [.42, .52], [0, .52]], u, 0, v); cy('palm', u, .5, v, .09, .07, 1.5, 8);
+      const u = .7, v = .75; lathe('terra', [[0, 0], [.3, 0], [.38, .5], [.42, .52], [0, .52]], u, 0, v); cy('palm', u, .5, v, .09, .07, 1.5, 8);
       for (let i = 0; i < 9; i++) { const fg = new THREE.PlaneGeometry(1.3, .32, 5, 1); fg.rotateX(-Math.PI / 2); const pa = fg.attributes.position; for (let k = 0; k < pa.count; k++) { const x = pa.getX(k) + .65; pa.setX(k, x); pa.setY(k, -x * x * .3 + (i % 2) * .08); } fg.computeVertexNormals(); put('leaf', fg, u, 2.0, v, i / 9 * Math.PI * 2); }
-      circ(u, v, .42); trig('palm', 1.5, D - 1.4);
+      circ(u, v, .42); trig('palm', 1.5, 1.5);
     }
     if (has('basket')) { const u = mid - .45, v = 6.2; lathe('wicker', [[0, 0], [.14, 0], [.2, .12], [.21, .13], [0, .13]], u, .8, v); [['fruitO', 0, 0], ['fruitR', .07, .05], ['fruitP', -.07, .04], ['fruitO', .03, -.07], ['fruitR', -.04, -.06]].forEach(([m, a, b], i) => sph(m, u + a, .94 + (i > 2 ? .04 : 0), v + b, .055)); trig('basket', mid - .6, 5.1); }
     if (has('bouquet')) { const u = mid + .45, v = 6.2; lathe('glaze', [[0, 0], [.07, 0], [.09, .12], [.05, .24], [.07, .28], [0, .28]], u, .8, v); for (let i = 0; i < 7; i++) { const a = i * .9; sph(i % 3 ? 'petalR' : 'petalW', u + Math.cos(a) * .08, 1.17 + (i % 2) * .05, v + Math.sin(a) * .08, .05); } sph('leaf', u, 1.1, v, .12, 1, .5, 1); trig('bouquet', mid + .6, 5.1); }
@@ -316,7 +324,7 @@ export function buildHomes(M, q, ctx) {
     const dev = localStorage.getItem('szoletra-sync-api'), on = /(^|\.)paduch\.hu$/.test(location.hostname) || !!dev;
     let nb = null;
     if (on) { try { const r = await fetch((dev || '') + '/szoletra/api/hazak', { credentials: 'include', cache: 'no-store' }); if (r.ok) { const j = await r.json(); nb = (j.hazak || []).sort((a, b) => (b.t || 0) - (a.t || 0))[0] || null; } } catch (e) { } }
-    else if (ctx.dev) nb = { id: 'teszt', pts: 3100, seal: true, torony: 3, napok: ['rain', 'fair', 'wedding', 'ship'], haz: { name: 'Kata háza', items: { rug: 1, bench: 1, palm: 1, lantern: 1, bouquet: 1, fountain: 1, constellation: 1, flowerpot: 1, bunting: 1, crown: 1, pigeon: 1, umbrella: 1 }, note: { i: 0, t: Date.now() - 3 * 3600e3 }, visit: Date.now() - 5 * 3600e3 } };
+    else if (ctx.dev) nb = { id: 'teszt', szk: Array.from({ length: 230 }, (_, i) => String.fromCharCode(0x30 + ((i * 7) % 4) * 32 + (1 + (i * 5) % 7) * 4 + ((i % 9) < 6 ? 0 : (i % 9) - 5))).join(''), pts: 3100, seal: true, torony: 3, napok: ['rain', 'fair', 'wedding', 'ship'], haz: { name: 'Kata háza', items: { rug: 1, bench: 1, palm: 1, lantern: 1, bouquet: 1, fountain: 1, constellation: 1, flowerpot: 1, bunting: 1, crown: 1, pigeon: 1, umbrella: 1 }, note: { i: 0, t: Date.now() - 3 * 3600e3 }, visit: Date.now() - 5 * 3600e3 } };
     const sig = JSON.stringify(nb), changed = sig !== JSON.stringify(neighbour);
     const before = neighbour; neighbour = nb;
     if (changed) { buildHouse(H[1]); buildHouse(H[0]); plate(H[1]); }

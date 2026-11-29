@@ -17,6 +17,8 @@ import { CONVOS } from './citydata.js';
 import { DAYS } from './daysdata.js';
 import { buildHomes } from './home.js';
 import { createNaplo } from './naplo.js';
+import { createFree } from './free.js';
+import { buildSzokert } from './szokert.js';
 import { buildHarbour, HARB_MAP } from './harbour.js';
 import { buildPalace, PAL_LIGHTS, PAL_BLDG } from './palace.js';
 import { buildZiggurat, ZIG_BLDG, BAND } from './zigg.js';
@@ -59,7 +61,7 @@ const moonDir = new THREE.Vector3(-.35, .78, -.52).normalize();
 const moon = new THREE.Mesh(new THREE.CircleGeometry(38, 32), new THREE.MeshBasicMaterial({ color: '#fff6dc', fog: false, transparent: true, opacity: 0, depthWrite: false })); moon.position.copy(moonDir).multiplyScalar(1400); moon.lookAt(0, 0, 0); scene.add(moon);
 const lampLights = Array.from({ length: q.lights }, () => { const l = new THREE.PointLight('#ffb35a', 0, 15, 2); scene.add(l); return l; });
 
-let hero = null, M = null, life = null, sc = null, blob = null, ready = false, learn = null, city = null, harbour = null, palace = null, zigg = null, days = null, home = null, naplo = null;
+let hero = null, M = null, life = null, sc = null, blob = null, ready = false, learn = null, city = null, harbour = null, palace = null, zigg = null, days = null, home = null, naplo = null, free = null, szk = null;
 const audio = new GardenAudio();
 const me = { x: 0, z: 104, y: 0, ang: Math.PI, spd: 0 };
 const cam = { yaw: 0, pitch: .3, dist: 7.5 };
@@ -80,6 +82,9 @@ async function init() {
   // a saját ház és a szomszédé (a berendezés a learn után töltődik be)
   home = buildHomes(M, q, { TRIG, points: () => (readS() || {}).points || 0, isFound: id => found.has(id), where: wordWhere, say, toast: toastK, dev: DEV,
     onQuiz: (id, ok) => naplo && naplo.log.quiz(id, ok), onGuestErr: (cat, why, pick) => naplo && naplo.log.guest(cat, why, pick) }); scene.add(home.root);
+  // a Szókert: a házak mögötti udvarban a megtanult szavak növényként nőnek
+  szk = buildSzokert(M, q, { homes: CITY_MAP.homes, readS, addPts, say, toast: toastK, learn: () => learn, isFound: id => found.has(id), lanterns: LANTERNS,
+    neighbour: () => home.neighbour, nbName: () => { const n = home.neighbour && home.neighbour.haz && home.neighbour.haz.name; return n ? n.replace(/\s+háza$/i, '') : 'A szomszéd'; } }); scene.add(szk.root);
   prog('A törpe...'); hero = await loadHero(q.rigged); scene.add(hero.object); hero.object.traverse(o => { if (o.isMesh && !o.material.blending) o.castShadow = true; });
   prog('Élet a kertben...'); life = makeLife(scene, q);
   learn = createLearn({ scene, me, TRIG, isFound: id => found.has(id), foundCount: () => found.size, say, addPts, maxH: () => LV[maxI].h, zoneAt, toast: toastK,
@@ -91,10 +96,17 @@ async function init() {
     onReply: (id, r, who) => naplo && naplo.log.reply(id, r, who),
     onQuiz: (id, ok) => naplo && naplo.log.quiz(id, ok),
     onTrial: (kind, ok, why, wid, right) => naplo && naplo.log.trial(kind, ok, why, wid, right),
+    // a szabad beszélgetés (Claude) egyelőre csak helyben látszik, élesben a 'kert-szabad' kapcsoló nyitja (kulcs kell hozzá a Workerben)
+    free: (DEV || localStorage.getItem('kert-szabad') === '1') ? (id, n) => free && free.open(id, n) : null,
     startRide: dir => { if (sitting) toggleSit(); if (autoWalk) setAuto(false); harbour.rideStart(dir); cam.yaw = (dir > 0 ? 0 : Math.PI) + Math.PI; cam.dist = 9; cam.pitch = .32; zoneShow('Átkelés az Eufráteszen', 'Szóköz: átugrás'); } });
   days.bindLearn(learn);
+  free = createFree({ say, addPts, toast: toastK, rank: () => ({ tier: rk ? rk.t : 0 }), cd: () => learn.cd(), saveCD: () => learn.saveCD(), gardener: () => learn.gardener(),
+    words: () => naplo ? naplo.weak(6).map(id => GARDEN_WORDS[id] && GARDEN_WORDS[id][0]).filter(Boolean) : [],
+    talk: (S, s) => { if (S.npc && S.npc.person && S.npc.person.talk) S.npc.person.talk(s); else if (S.id === 'nabu') learn.gardTalk(s); },
+    log: { err: (c, w, said, who) => naplo && naplo.log.free(c, w, said, who), conv: (id, f, n) => naplo && naplo.log.conv(id, f, n) } });
   naplo = createNaplo({ learn: () => learn, readS, convos: () => CONVOS, npcOf, npcOpen, zoneOfNpc: n => zoneAt(n.talkX, n.talkZ, n.y || 0), go: goNpc, toast: toastK });
   home.bindLearn(learn, { rank: () => rk || myRank(), tower: towerDone, seal: () => { try { return !!(JSON.parse(localStorage.getItem('kert-beszelgetes') || '{}')._palota || {}).seal; } catch (e) { return false; } }, hist: () => Object.keys((learn.cd()._napok || {}).hist || {}) });
+  szk.init();
   { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     blob = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); blob.renderOrder = 3; scene.add(blob); }
   if (q.shadow) { sc = new ShadowCache(renderer, sun); sc.collect(scene, [hero.object]); const hp = new THREE.Vector3(); sc.dynPoint = () => hp.set(me.x, me.y + 1.1, me.z); }
@@ -155,14 +167,17 @@ const keys = {}, joy = { x: 0, y: 0, on: false };
 let autoWalk = localStorage.getItem('kert-auto') !== '0', wp = 0, TOURP = makeTour(0), sitting = null, pose = null, poseT = 0;
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); audio.start();
+  if (e.target && e.target.closest && e.target.closest('input, textarea') && k !== 'escape') return;   // gépelés közben ne mozduljon a törpe
   if (harbour && harbour.riding) { if (k === ' ') { harbour.rideSkip(); e.preventDefault(); } if (k === 'm') document.getElementById('map').classList.toggle('off'); if (k !== 'escape') return; }
   keys[k] = true;
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
   if (k === 'm') document.getElementById('map').classList.toggle('off');
-  if (k === 'e' && learn && !learn.interact()) { if (sitting || nearBench() || !(home && home.interact(me))) toggleSit(); }
+  if (k === 'e' && free && free.isOpen()) return;
+  if (k === 'e' && szk && szk.isOpen()) return;
+  if (k === 'e' && learn && !learn.interact()) { if (sitting || nearBench() || !((szk && szk.interact(me)) || (home && home.interact(me)))) toggleSit(); }
   if (k === 'escape') {   // előbb a nyitott ablakokat zárja, ha nincs ilyen: szünet-menü
-    const open = ['wlist', 'talk', 'tablet', 'home', 'report'].some(id => document.getElementById(id).classList.contains('on'));
-    if (open && !paused) { document.getElementById('wlist').classList.remove('on'); learn && learn.closeAll(); home && home.close(); naplo && naplo.close(); } else togglePause();
+    const open = ['wlist', 'talk', 'tablet', 'home', 'report', 'free', 'szk'].some(id => document.getElementById(id).classList.contains('on'));
+    if (open && !paused) { document.getElementById('wlist').classList.remove('on'); learn && learn.closeAll(); home && home.close(); naplo && naplo.close(); free && free.close(); szk && szk.close(); } else togglePause();
   }
   if (paused) return;
   if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && autoWalk) setAuto(false);
@@ -279,7 +294,7 @@ canvas.addEventListener('wheel', e => { cam.dist = Math.min(40, Math.max(2.5, ca
   const up = () => { joy.on = false; joy.x = joy.y = 0; knob.style.transform = ''; }; j.addEventListener('pointerup', up); j.addEventListener('pointercancel', up); }
 
 let maxI = 0;
-const canStand = (x, z, h0) => !blocked(x, z) && !(days && days.blocked(x, z)) && !(home && home.blocked(x, z)) && !(x < -80.4 && z > PLAZA.z1 && z < 232 && palaceLocked()) && !(x > 84 && z > PLAZA.z1 && z < 232 && heightAt(x, z) > zigH + .45) && Math.abs(heightAt(x, z) - h0) < .7 && (z > PLAZA.z1 || x < PLAZA.x0 || heightAt(x, z) <= LV[maxI].h + .45);   // a teraszok rangzára csak a kertben
+const canStand = (x, z, h0) => !blocked(x, z) && !(days && days.blocked(x, z)) && !(home && home.blocked(x, z)) && !(szk && szk.blocked(x, z)) && !(x < -80.4 && z > PLAZA.z1 && z < 232 && palaceLocked()) && !(x > 84 && z > PLAZA.z1 && z < 232 && heightAt(x, z) > zigH + .45) && Math.abs(heightAt(x, z) - h0) < .7 && (z > PLAZA.z1 || x < PLAZA.x0 || heightAt(x, z) <= LV[maxI].h + .45);   // a teraszok rangzára csak a kertben
 let stepDist = 0;
 // tempó: séta / futás (Shift) m/s-ban; a választás megmarad
 const PACE = { slow: [2.9, 6.2], norm: [4.4, 8.5], fast: [6.5, 12] };
@@ -530,7 +545,7 @@ function zoneOf() {
     return ['A királyi lakópalota', 'csak a király családja léphet be'];
   }
   if (me.z > PLAZA.z1 - .5) {
-    { const hz = home && home.zone(me); if (hz) return hz; }
+    { const sz = szk && szk.zone(me); if (sz) return sz; const hz = home && home.zone(me); if (hz) return hz; }
     if (me.z < CITY.z0 + 1.5) return ['Az Istár-kapu', 'átjáró a városba'];
     if (me.z > 296) {
       if (me.z < 321) return ['A révészstég', 'a túlparti kikötő'];
@@ -723,7 +738,7 @@ function frame(fixedDt) {
   let cx = me.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist, cz = me.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist, cy = ty + Math.sin(cam.pitch) * cam.dist;
   const gh = heightAt(cx, cz) + .6; if (cy < gh) cy = gh;
   if (Math.abs(cz + 66) < 3 && Math.abs(cx) > 6 && Math.abs(cx) < 47 && me.y < 1) cy = Math.min(cy, 2.7);
-  if (home) { camP.x = cx; camP.y = cy; camP.z = cz; if (home.clampCam(me, camP, ty)) { cx = camP.x; cy = camP.y; cz = camP.z; } }
+  if (home) { camP.x = cx; camP.y = cy; camP.z = cz; if (home.clampCam(me, camP, ty) || (szk && szk.clampCam(me, camP, ty))) { cx = camP.x; cy = camP.y; cz = camP.z; } }
   camera.position.set(cx, cy, cz); camera.lookAt(me.x, ty, me.z);
   // nap/hold: az árnyék-doboz 14 m-es lépésekben követi a törpét; ekkor (és ha a nap elfordult) frissül a tárolt árnyék
   if ((sunT += dt) > 10) { sunT = 0; updateSky(); }
@@ -735,17 +750,17 @@ function frame(fixedDt) {
   M.fall.map.offset.y = t * 1.2;
   life.update(t, dt, me, dayF); if (city.update(t, dt, me, hourNow()) && sc) sc.invalidate();
   const roofed = palace.inHall(me) || home.which(me) >= 0;
-  if (days.update(t, dt, me, hourNow(), dayF, camera, roofed) && sc) sc.invalidate(); home.update(t, dt, me);
+  if (days.update(t, dt, me, hourNow(), dayF, camera, roofed) && sc) sc.invalidate(); home.update(t, dt, me); szk && szk.update(t, dt, me);
   { const W = days.weather; if (W.k > 0 && W.k < 1) updateSky(); hemi.intensity = hemiBase + days.flash * 1.8; } harbour.update(t, dt, me, hourNow()); palace.update(t, dt, me); zigg.update(t, dt, me, dayF);
   for (const [kind, x, z] of [...city.events.splice(0), ...harbour.events.splice(0)]) if (kind === 'hammer') { const d = Math.hypot(x - me.x, z - me.z); if (d < 45) audio.hammer(Math.pow(1 - d / 45, 1.6), panTo(x, z)); } labelsTick(dt, t); learn.update(dt, t);
   renderer.render(scene, camera);
   sc && sc.after();
   placePlate();
   if ((slowT += dt) > .25) {
-    slowT = 0; drawMap(); cullSmall(); wordCheck(); labelsPick(); learn.slow(); zigRefresh(); lockPrompt(); assignLamps(); audio.update(audioState()); cityAudio();
+    slowT = 0; drawMap(); cullSmall(); wordCheck(); labelsPick(); learn.slow(); free.slow(me); zigRefresh(); lockPrompt(); assignLamps(); audio.update(audioState()); cityAudio();
     { const W = days.weather, k = W.kind ? W.k : 0; audio.weather(W.kind === 'rain' && !palace.inHall(me) && home.which(me) < 0 ? k : 0, W.kind === 'dust' ? k : W.kind === 'rain' ? k * .3 : 0); if (days.slow() === 'new') { if (sc) { sc.collect(scene, [hero.object]); sc.invalidate(); } setTimeout(dayBanner, 500); } }
     const [a, b] = zoneOf(); if (a !== zoneNow) { if (zoneNow) zoneShow(a, b); zoneNow = a; if (me.z > PLAZA.z1 && !cityBanner && performance.now() - bannerT > 60000) { cityBanner = true; setTimeout(dayBanner, 3400); } }
-    const lh = !sitting && learn.hint(), bn = !sitting && !lh && !autoWalk && nearBench(), hh = !sitting && !lh && !bn && home.hint(me); const h = document.getElementById('hint'); h.textContent = sitting ? 'E vagy mozgás: felállsz' : lh || (bn ? 'E: leülsz' : hh) || ''; h.classList.toggle('on', !!(lh || bn || hh || sitting));
+    const lh = !sitting && learn.hint(), bn = !sitting && !lh && !autoWalk && nearBench(), hh = !sitting && !lh && !bn && ((szk && szk.hint(me)) || home.hint(me)); const h = document.getElementById('hint'); h.textContent = sitting ? 'E vagy mozgás: felállsz' : lh || (bn ? 'E: leülsz' : hh) || ''; h.classList.toggle('on', !!(lh || bn || hh || sitting));
     if (Math.abs(me.x - 36) < 28 && me.z > 118 && me.z < 165) home.fetch();
   }
   fN++; fT += dt;
@@ -784,5 +799,5 @@ try {
   else { const m = JSON.parse(localStorage.getItem('kert-mentes')); if (m && isFinite(m.x) && isFinite(m.z) && !blocked(m.x, m.z)) { Object.assign(me, { x: m.x, z: m.z, y: m.y || 0, ang: m.ang || 0 }); cam.yaw = m.yaw ?? cam.yaw; cam.pitch = m.pitch ?? cam.pitch; cam.dist = m.dist ?? cam.dist; resumed = m; } }
 } catch (e) { }
 if (autoWalk) nearestWp();
-window.__kert = { camera, set lift(v) { camLift = v; }, zigg: n => { zigg.setLit(n); if (sc) sc.invalidate(); }, get learnT() { return learn; }, get hero() { return hero; }, get city() { return city; }, get harbour() { return harbour; }, get learn() { return learn; }, set hour(v) { hourOverride = v; updateSky(true); }, me, cam, get auto() { return autoWalk; }, set auto(v) { autoWalk = v; }, renderer, scene, get sc() { return sc; }, CULL, setTod: v => { tod = v; updateSky(true); }, frames: (n, d = 1 / 60) => { for (let i = 0; i < n; i++) { clock.elapsedTime += d; frame(d); } }, get dayF() { return dayF; }, get days() { return days; }, get home() { return home; }, get naplo() { return naplo; }, travelTo, setDay: id => { const f = days.force(id); if (f && sc) sc.collect(scene, [hero.object]); if (sc) sc.invalidate(); updateSky(true); return days.cur; } };
+window.__kert = { camera, set lift(v) { camLift = v; }, zigg: n => { zigg.setLit(n); if (sc) sc.invalidate(); }, get learnT() { return learn; }, get hero() { return hero; }, get city() { return city; }, get harbour() { return harbour; }, get learn() { return learn; }, set hour(v) { hourOverride = v; updateSky(true); }, me, cam, get auto() { return autoWalk; }, set auto(v) { autoWalk = v; }, renderer, scene, get sc() { return sc; }, CULL, setTod: v => { tod = v; updateSky(true); }, frames: (n, d = 1 / 60) => { for (let i = 0; i < n; i++) { clock.elapsedTime += d; frame(d); } }, get dayF() { return dayF; }, get days() { return days; }, get home() { return home; }, get naplo() { return naplo; }, get free() { return free; }, get szk() { return szk; }, CITY_NPC, travelTo, setDay: id => { const f = days.force(id); if (f && sc) sc.collect(scene, [hero.object]); if (sc) sc.invalidate(); updateSky(true); return days.cur; } };
 init().catch(e => { document.getElementById('ltxt').textContent = 'Hiba: ' + e.message; console.error(e); });

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GARDEN_WORDS, WORD_IDS } from './words.js';
 import { TABLETS as TABLETS0, TASKS } from './tablets.js';
 import { CONVOS, CITY_TABLETS } from './citydata.js';
+import { FREE } from './freedata.js';
 import { HARBOUR_CONVOS, HARBOUR_TABLETS, HARBOUR_WORDS, RIDE_TALK } from './harbourdata.js';
 import { PALACE_CONVOS } from './palacedata.js';
 import { DAY_CONVOS } from './daysdata.js';
@@ -156,6 +157,8 @@ export function createLearn(ctx) {
     if (b.dataset.k === 'say') { ctx.say(talkEl.dataset.en, .85); (who.person || gard).talk(4); }
     if (b.dataset.k === 'task') { talkToGardener(true); return; }
     if (b.dataset.k === 'chat') { startConv('nabu'); return; }
+    if (b.dataset.k === 'schat' && freeN) { startConv(freeN.id, freeN.n, true); return; }
+    if (b.dataset.k === 'free' && freeN) { talkEl.classList.remove('on'); conv = null; ctx.free && ctx.free(freeN.id, freeN.n); return; }
     if (b.dataset.k === 'bchat') { startConv('boatman', boatN, true); return; }
     if (b.dataset.k === 'cross') {
       const dir = boatN.side || 1, rk = ctx.rank();
@@ -199,7 +202,8 @@ export function createLearn(ctx) {
   function nabuMenu() {
     who = { name: 'Nabu, a kertész', person: null, x: GP.x, z: GP.z };
     talk('Hello, my friend! Do you want to help me, or shall we have a little chat?', 'Szervusz, barátom! Segítesz nekem, vagy beszélgessünk egy kicsit?',
-      `<button data-k="task" class="pri">🧑‍🌾 Feladat</button><button data-k="chat" class="pri">💬 Beszélgessünk</button>`);
+      `<button data-k="task" class="pri">🧑‍🌾 Feladat</button><button data-k="chat" class="pri">💬 Beszélgessünk</button>${ctx.free ? '<button data-k="free" class="pri">🗣 Szabad beszélgetés</button>' : ''}`);
+    freeN = { id: 'nabu', n: { name: 'Nabu, a kertész', x: GP.x, z: GP.z, talkX: GP.x, talkZ: GP.z } };
   }
   function talkToGardener(fromMenu) {
     who = { name: 'Nabu, a kertész', person: null, x: GP.x, z: GP.z };
@@ -230,7 +234,8 @@ export function createLearn(ctx) {
 
   /* ---------- beszélgetések: az NPC angolul mond valamit, te választod ki a jó angol választ ---------- */
   const CD = ld('kert-beszelgetes', {});        // beszélgetés-kulcs -> utolsó teljesítés napja
-  let conv = null;
+  let conv = null, freeN = null;
+  const HELLO = [['Hello! Do you have a moment to talk?', 'Szia! Van egy perced beszélgetni?'], ['Good day! What brings you here?', 'Jó napot! Mi járatban vagy?'], ['Ah, hello! Nice to see you.', 'Á, szia! Örülök, hogy látlak.']];
   /* ---------- a révész: átkelés a túlpartra (Ezüst csillagtól), viteldíj = egy jó angol válasz ---------- */
   let boatN = null, fare = null, ride = null, rideQ = null;
   const FARE = ['oar', 'anchor', 'deck', 'mast', 'hull', 'pier', 'cargo', 'barge', 'ferry'];
@@ -238,7 +243,8 @@ export function createLearn(ctx) {
     boatN = n; who = { name: n.name, person: n.person, x: n.x, z: n.z };
     const dir = n.side || 1;
     talk(dir > 0 ? 'Shall I take you across the river to the north harbour?' : 'Do you want to go back to the city?', dir > 0 ? 'Átvigyelek a folyón az északi kikötőbe?' : 'Vissza akarsz menni a városba?',
-      `<button data-k="cross" class="pri">⛵ ${dir > 0 ? 'Átkelés a túlpartra' : 'Vissza a városba'}</button><button data-k="bchat">💬 Beszélgessünk</button>`);
+      `<button data-k="cross" class="pri">⛵ ${dir > 0 ? 'Átkelés a túlpartra' : 'Vissza a városba'}</button><button data-k="bchat">💬 Beszélgessünk</button>${ctx.free ? '<button data-k="free">🗣 Szabadon</button>' : ''}`);
+    freeN = { id: 'boatman', n };
   }
   function askFare(note) {
     const pool = FARE.filter(k => HARBOUR_WORDS[k] && k !== fare?.k), k = pool[Math.floor(Math.random() * pool.length)], w = HARBOUR_WORDS[k];
@@ -373,6 +379,11 @@ export function createLearn(ctx) {
     if (PAL_FLOW[id]) { const P = CD._palota || { step: 0 }; if (P.step < PAL_FLOW[id] - 1) { if (n) who = { name: n.name, person: n.person, x: n.x, z: n.z }; const w = PAL_WAIT[id]; talk(w[0], w[1]); return; } }
     if (n) who = { name: n.name, person: n.person, x: n.x, z: n.z };
     let ci = list.findIndex((c, i) => CD[id + i] !== dstr(0)); if (ci < 0) ci = Math.floor(Math.random() * list.length);
+    if (!chat && n && FREE[id] && ctx.free) {   // választás: a megírt beszélgetés vagy a szabad
+      freeN = { id, n }; const h = HELLO[(id.length + new Date().getDate()) % HELLO.length];
+      talk(h[0], h[1], `<button data-k="schat" class="pri">💬 ${esc(list[ci].title)}</button><button data-k="free" class="pri">🗣 Szabad beszélgetés</button></div><p class="why" style="color:#8fa3c8;font-size:13px;margin:6px 0 0">A szabad beszélgetésben nincsenek megadott válaszok: a saját szavaiddal beszélsz, írva vagy hangosan.<div>`);
+      return;
+    }
     conv = { id, ci, c: list[ci], si: 0, first: 0, wrong: false };
     showStep();
   }
@@ -469,6 +480,8 @@ export function createLearn(ctx) {
     cd: () => CD, saveCD: () => sv('kert-beszelgetes', CD),
     setMission(id) { MS = { id, tip: null }; sv('kert-kuldetes', MS); renderMission(); },
     gardener: () => ({ x: GP.x, z: GP.z }),
+    gardTalk: s => gard.talk(s),
+    rv: () => RV, review: (id, ok) => grade(id, ok),
     rideTick(dt) {
       if (!ride) return; ride.t += dt; const L = RIDE_TALK[ride.dir];
       const say = (en, hu, extra) => { who = { name: ride.n.name, person: { talk() { } }, ride: true }; talk(en, hu, extra); };

@@ -88,7 +88,11 @@ export function buildCity(M, q) {
   const homeShell = (x0, z0, x1, z1, h, m) => {
     R(0, 1); if (sr() < .45) sr(); if (sr() < .5) sr(); sr();
     const ix0 = x0 + .3, ix1 = x1 - .3, iz0 = 134, iz1 = z1 - .3, CH = 3.4, dx = (x0 + x1) / 2, DW = .85;
-    box(m, x0, 0, z0, x1, h, iz0);                                   // a ház hátsó, tömör része
+    // hátul belső udvar (a Szókert): körben fal, a szobából a bal hátsó sarokban nyíló ajtón át lehet kimenni
+    const yz0 = z0 + .3, yz1 = iz0 - .3, YD0 = ix0 + .35, YD1 = ix0 + 1.45, YDH = 2.3;
+    box(m, x0, 0, z0, x1, h, yz0); box(m, x0, 0, yz0, ix0, h, iz0); box(m, ix1, 0, yz0, x1, h, iz0);
+    box(m, ix0, 0, yz1, YD0, h, iz0); box(m, YD1, 0, yz1, ix1, h, iz0); box(m, YD0, YDH, yz1, YD1, h, iz0);
+    box('wood', YD0 - .1, YDH, yz1 - .06, YD1 + .1, YDH + .16, iz0 + .06); box('wood', YD0 - .1, 0, yz1 - .06, YD0, YDH, iz0 + .06); box('wood', YD1, 0, yz1 - .06, YD1 + .1, YDH, iz0 + .06);
     box(m, x0, 0, iz0, ix0, h, z1); box(m, ix1, 0, iz0, x1, h, z1);  // oldalfalak
     box(m, ix0, CH, iz0, ix1, h, iz1);                              // födém és tető
     const seg = (a, b) => {                                          // homlokzat-darab ablaknyílással
@@ -104,10 +108,12 @@ export function buildCity(M, q) {
     box(m, x0 - .05, h, z0 - .05, x1 + .05, h + .45, z0 + .35); box(m, x0 - .05, h, z1 - .35, x1 + .05, h + .45, z1 + .05);
     box(m, x0 - .05, h, z0, x0 + .35, h + .45, z1); box(m, x1 - .35, h, z0, x1 + .05, h + .45, z1);
     for (let bx = x0 + .8; bx < x1 - .5; bx += 1.3) I.beam.push({ x: bx, y: h - .5, z: z1 + .25, s: 1 });
-    rectCollider(x0 - .25, z0 - .25, x1 + .25, iz0); rectCollider(x0 - .25, iz0, ix0 + .05, z1 + .25); rectCollider(ix1 - .05, iz0, x1 + .25, z1 + .25);
+    rectCollider(x0 - .25, z0 - .25, x1 + .25, yz0 + .05); rectCollider(x0 - .25, yz0, ix0 + .05, iz0); rectCollider(ix1 - .05, yz0, x1 + .25, iz0);
+    rectCollider(ix0, yz1 - .05, YD0, iz0 + .05); rectCollider(YD1, yz1 - .05, ix1, iz0 + .05);
+    rectCollider(x0 - .25, iz0, ix0 + .05, z1 + .25); rectCollider(ix1 - .05, iz0, x1 + .25, z1 + .25);
     rectCollider(ix0, iz1 - .05, dx - DW, z1 + .25); rectCollider(dx + DW, iz1 - .05, ix1, z1 + .25);
     CITY_MAP.houses.push([x0, z0, x1, z1]);
-    CITY_MAP.homes.push({ x0, z0, x1, z1, h, dx, ix0, ix1, iz0, iz1, ch: CH, dw: DW });
+    CITY_MAP.homes.push({ x0, z0, x1, z1, h, dx, ix0, ix1, iz0, iz1, ch: CH, dw: DW, yz0, yz1, yd0: YD0, yd1: YD1, ydh: YDH });
     trig('rooftop', dx, z1 + 3, 5);
   };
   // utcasorok: északon (a keresztutca felé néző homlokzattal), délen a piac mögött

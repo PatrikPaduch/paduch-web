@@ -31,6 +31,7 @@ export function createNaplo(ctx) {
       save();
     },
     guest(cat, why, pick) { err(cat, why, pick, 'vendégkönyv'); save(); },
+    free(cat, why, said, who) { err(cat, why, said, (who || '') + ' (szabad)'); save(); },
   };
 
   /* ---------- összesítés: az elmúlt 7 nap és az előtte lévő 7 ---------- */
@@ -129,5 +130,7 @@ export function createNaplo(ctx) {
     const r = recommend(1)[0]; if (!r) return null; n.tip = dstr(0); save();
     return r;
   }
-  return { log, open, isOpen: () => el.classList.contains('on'), close: () => el.classList.remove('on'), recommend, dailyTip, sums };
+  // a legtöbbször elrontott kertszavak (a szabad beszélgetésben a szereplő ezeket próbálja beleszőni)
+  const weak = (k = 6) => Object.entries(N().m).sort((a, b) => b[1][0] - a[1][0] || (b[1][1] > a[1][1] ? 1 : -1)).slice(0, k).map(e => e[0]);
+  return { log, weak, open, isOpen: () => el.classList.contains('on'), close: () => el.classList.remove('on'), recommend, dailyTip, sums };
 }
