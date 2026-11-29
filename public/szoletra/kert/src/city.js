@@ -9,7 +9,7 @@ import { makePerson } from './hero.js';
 
 export const CITY_NPC = [];      // beszélő szereplők: { id, x, z, name, person }
 export const CITY_TRIG = [];     // szókioldók: { w, x, z, r, y }
-export const CITY_MAP = { houses: [], stalls: [], beds: [], lib: [-70, 156, -44, 186], garden: [44, 156, 78, 196] };
+export const CITY_MAP = { houses: [], homes: [], stalls: [], beds: [], lib: [-70, 156, -44, 186], garden: [44, 156, 78, 196] };
 
 const tex = (w, h, draw, rep = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 
@@ -63,8 +63,9 @@ export function buildCity(M, q) {
   { const gs = lion.map(p => { const g = new THREE.PlaneGeometry(5, 2.5); g.rotateY(p.ry); g.translate(p.x, 2.1, p.z); return g; }); const m = new THREE.Mesh(mergeGeometries(gs), M.lion); m.receiveShadow = true; root.add(m); }
 
   /* ---------- házak ---------- */
-  const house = (x0, z0, x1, z1, front, h) => {
+  const house = (x0, z0, x1, z1, front, h, sp) => {
     const m = pick(['plaster', 'mud', 'plaster', 'brick2']);
+    if (sp !== undefined) { homeShell(x0, z0, x1, z1, h, m); return; }
     box(m, x0, 0, z0, x1, h, z1);
     box(m, x0 - .05, h, z0 - .05, x1 + .05, h + .45, z0 + .35); box(m, x0 - .05, h, z1 - .35, x1 + .05, h + .45, z1 + .05);
     box(m, x0 - .05, h, z0, x0 + .35, h + .45, z1); box(m, x1 - .35, h, z0, x1 + .05, h + .45, z1);
@@ -82,9 +83,36 @@ export function buildCity(M, q) {
     CITY_MAP.houses.push([x0, z0, x1, z1]);
     trig('rooftop', cx, fz + sgn * 3, 5);
   };
+  // bejárható ház (a tiéd és a szomszédé): üreges héj ajtónyílással, ablakokkal; a berendezést a home.js rakja bele.
+  // Ugyanannyi véletlenszámot fogyaszt, mint egy sima ház, így a többi ház a helyén marad.
+  const homeShell = (x0, z0, x1, z1, h, m) => {
+    R(0, 1); if (sr() < .45) sr(); if (sr() < .5) sr(); sr();
+    const ix0 = x0 + .3, ix1 = x1 - .3, iz0 = 134, iz1 = z1 - .3, CH = 3.4, dx = (x0 + x1) / 2, DW = .85;
+    box(m, x0, 0, z0, x1, h, iz0);                                   // a ház hátsó, tömör része
+    box(m, x0, 0, iz0, ix0, h, z1); box(m, ix1, 0, iz0, x1, h, z1);  // oldalfalak
+    box(m, ix0, CH, iz0, ix1, h, iz1);                              // födém és tető
+    const seg = (a, b) => {                                          // homlokzat-darab ablaknyílással
+      const wc = (a + b) / 2, W2 = .5;
+      box(m, a, 0, iz1, b, 1.25, z1); box(m, a, 2.15, iz1, b, CH, z1);
+      box(m, a, 1.25, iz1, wc - W2, 2.15, z1); box(m, wc + W2, 1.25, iz1, b, 2.15, z1);
+      for (const k of [-1, 0, 1]) box('wood', wc + k * .3 - .03, 1.25, z1 - .2, wc + k * .3 + .03, 2.15, z1 - .1);
+      box('wood', wc - W2 - .08, 1.17, z1 - .02, wc + W2 + .08, 1.25, z1 + .12);
+    };
+    seg(ix0, dx - DW); seg(dx + DW, ix1); box(m, dx - DW, 2.55, iz1, dx + DW, CH, z1); box(m, ix0, CH, iz1, ix1, h, z1);
+    box('wood', dx - DW - .12, 2.55, z1, dx + DW + .12, 2.75, z1 + .14); box('wood', dx - DW - .12, 0, z1, dx - DW, 2.55, z1 + .1); box('wood', dx + DW, 0, z1, dx + DW + .12, 2.55, z1 + .1);
+    box('marble', dx - DW - .1, 0, z1, dx + DW + .1, .07, z1 + .55);
+    box(m, x0 - .05, h, z0 - .05, x1 + .05, h + .45, z0 + .35); box(m, x0 - .05, h, z1 - .35, x1 + .05, h + .45, z1 + .05);
+    box(m, x0 - .05, h, z0, x0 + .35, h + .45, z1); box(m, x1 - .35, h, z0, x1 + .05, h + .45, z1);
+    for (let bx = x0 + .8; bx < x1 - .5; bx += 1.3) I.beam.push({ x: bx, y: h - .5, z: z1 + .25, s: 1 });
+    rectCollider(x0 - .25, z0 - .25, x1 + .25, iz0); rectCollider(x0 - .25, iz0, ix0 + .05, z1 + .25); rectCollider(ix1 - .05, iz0, x1 + .25, z1 + .25);
+    rectCollider(ix0, iz1 - .05, dx - DW, z1 + .25); rectCollider(dx + DW, iz1 - .05, ix1, z1 + .25);
+    CITY_MAP.houses.push([x0, z0, x1, z1]);
+    CITY_MAP.homes.push({ x0, z0, x1, z1, h, dx, ix0, ix1, iz0, iz1, ch: CH, dw: DW });
+    trig('rooftop', dx, z1 + 3, 5);
+  };
   // utcasorok: északon (a keresztutca felé néző homlokzattal), délen a piac mögött
   for (const [xa, xb] of [[-78, -12], [12, 78]]) {
-    let x = xa; while (x < xb - 4) { const w = Math.min(xb - x, R(7, 12)); house(x, 122, x + w, 146, '+z', R(4.5, 7.5)); if (sr() < .4 && x + w < xb - 6) { trig('alley', x + w + 1.2, 140, 3.2); x += w + 2.4; } else x += w; }
+    let x = xa, hi = 0; while (x < xb - 4) { const w = Math.min(xb - x, R(7, 12)); house(x, 122, x + w, 146, '+z', R(4.5, 7.5), xa === 12 && (hi === 2 || hi === 3) ? hi - 2 : undefined); hi++; if (sr() < .4 && x + w < xb - 6) { trig('alley', x + w + 1.2, 140, 3.2); x += w + 2.4; } else x += w; }
     x = xa; while (x < xb - 4) { const w = Math.min(xb - x, R(7, 11)); house(x, 204.5, x + w, 219, '-z', R(4.5, 7)); x += w + (sr() < .35 ? 2.4 : 0); }
   }
   // a könyvtár és a konyhakert melletti keskeny házak

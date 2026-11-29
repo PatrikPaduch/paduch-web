@@ -53,7 +53,7 @@ export function createLearn(ctx) {
   for (const id of WORD_IDS) if (ctx.isFound(id) && !RV[id]) RV[id] = { box: 1, due: dstr(0) };
   sv('kert-ismetles', RV);
   const isDue = id => ctx.isFound(id) && RV[id] && RV[id].due <= dstr(0);
-  function grade(id, ok) { const r = RV[id] || { box: 1 }; r.box = ok ? Math.min(6, r.box + 1) : 1; r.due = dstr(INT[r.box]); RV[id] = r; sv('kert-ismetles', RV); }
+  function grade(id, ok) { ctx.onQuiz && ctx.onQuiz(id, ok); const r = RV[id] || { box: 1 }; r.box = ok ? Math.min(6, r.box + 1) : 1; r.due = dstr(INT[r.box]); RV[id] = r; sv('kert-ismetles', RV); }
   function onDiscover(id) { RV[id] = { box: 1, due: dstr(1) }; sv('kert-ismetles', RV); }
   function options(id) {
     const others = shuffle(WORD_IDS.filter(x => x !== id && GARDEN_WORDS[x][0] !== GARDEN_WORDS[id][0])).slice(0, 3).map(x => GARDEN_WORDS[x][0]);
@@ -335,6 +335,7 @@ export function createLearn(ctx) {
     if (tk === 'interp') { ok = +v === c.g[2]; right = c.g[1][c.g[2]]; why = c.g[3]; }
     t.answered = true;
     if (ok) t.bricks++; else { t.miss++; if (t.bricks > 0) { t.bricks--; t.fell = t.bricks; } }
+    ctx.onTrial && ctx.onTrial(tk, ok, why, tk === 'pick' ? c.id : null, right);
     if (tk === 'order') renderItem(); else talkEl.querySelector('.brk').outerHTML = bricksHtml();
     const corr = corrOf(c);
     talkEl.querySelectorAll('[data-tr]').forEach(x => { x.disabled = true; if (x.dataset.tr === corr) x.classList.add('ok'); else if (x === b) x.classList.add('bad'); });
@@ -388,7 +389,7 @@ export function createLearn(ctx) {
       talkEl.querySelectorAll('[data-rep]').forEach(x => { x.disabled = true; if (x === b) x.classList.add('ok'); });
       re.innerHTML = `<p class="en">“${esc(r[2])}”</p><div class="row2"><button data-k="cnext" class="pri">${conv.si + 1 < conv.c.steps.length ? 'Tovább ⏎' : 'Befejezés'}</button></div>`;
     } else {
-      conv.wrong = true; b.disabled = true; b.classList.add('bad');
+      conv.wrong = true; b.disabled = true; b.classList.add('bad'); ctx.onReply && ctx.onReply(conv.id, r, who && who.name);
       const lv = r[4] === 'nyers' ? '<b>Túl nyers.</b> ' : r[4] === 'kor' ? '<b>Túl körülményes.</b> ' : '';
       re.innerHTML = `<p class="en">“${esc(r[2])}”</p><p class="why">✗ ${lv}${esc(r[3] || 'Ez nem illik ide.')} Próbáld újra!</p>`;
     }
@@ -407,7 +408,7 @@ export function createLearn(ctx) {
       if (next && conv.id !== 'king') setTimeout(() => ctx.toast('👑 Kihallgatás', next), 1200);
       CD._palota = P; sv('kert-beszelgetes', CD);
     }
-    ctx.onConv && ctx.onConv(conv.id);
+    ctx.onConv && ctx.onConv(conv.id); ctx.onConvEnd && ctx.onConvEnd(conv.id, conv.first, n);
     conv = null;
   }
 
@@ -466,6 +467,8 @@ export function createLearn(ctx) {
     closeAll() { talkEl.classList.remove('on'); tabEl.classList.remove('on'); trial = null; },
     towerDone: () => (CD._torony || { done: 0 }).done,
     cd: () => CD, saveCD: () => sv('kert-beszelgetes', CD),
+    setMission(id) { MS = { id, tip: null }; sv('kert-kuldetes', MS); renderMission(); },
+    gardener: () => ({ x: GP.x, z: GP.z }),
     rideTick(dt) {
       if (!ride) return; ride.t += dt; const L = RIDE_TALK[ride.dir];
       const say = (en, hu, extra) => { who = { name: ride.n.name, person: { talk() { } }, ride: true }; talk(en, hu, extra); };

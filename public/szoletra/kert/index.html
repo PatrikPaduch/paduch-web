@@ -116,6 +116,43 @@
   #pause .tgrid button:hover:not(:disabled){border-color:#3fa0ff}#pause .tgrid button:disabled{opacity:.5;cursor:default}
   #pause .tgrid small{border:0;padding:0;font-size:11px;color:#8fa3c8}
   .linkb{background:none;border:0;color:#ffd54a;cursor:pointer;font:inherit;font-size:inherit;padding:0}
+
+  /* saját ház: berendezés és vendégkönyv */
+  #home,#report{left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,95vw);max-height:86vh;overflow:auto;padding:14px 18px 18px;display:none;z-index:8}
+  #home.on,#report.on{display:block}
+  #home h2,#report h2{margin:0 0 6px;font-size:19px;color:#ffd54a}
+  #home h3,#report h3{font-size:14px;margin:14px 0 6px;color:#ffd54a}
+  #home .x,#report .x{position:absolute;right:10px;top:8px;background:none;border:0;color:#8fa3c8;font-size:18px;cursor:pointer}
+  #home .hn{display:flex;gap:6px;margin:4px 0 6px}#home .hn input{flex:1;background:#121c33;border:1px solid #2a3a5c;border-radius:8px;color:#fff;padding:6px 9px;font:inherit;font-size:13px}
+  #home button,#report button{background:#16233f;border:1px solid #2d3f6b;color:#eef3ff;border-radius:8px;padding:5px 9px;cursor:pointer;font:inherit;font-size:12.5px}
+  #home button:hover:not(:disabled),#report button:hover{border-color:#3fa0ff}#home button:disabled{opacity:.5;cursor:default}
+  #home .sh{margin:4px 0;font-size:14px}#home .sh small{color:#8fa3c8}
+  #home .nb{margin:6px 0;padding:7px 10px;background:#1a2440;border:1px solid #3a4a70;border-radius:9px;font-size:13px}#home .nb small{color:#8fa3c8}#home .say{padding:1px 6px}
+  #home .pi,#report .pi{color:#8fa3c8;font-size:13px;margin:4px 0}
+  #home .hg{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:7px}
+  #home .hi{background:#121c33;border:1px solid #2a3a5c;border-radius:10px;padding:8px 9px;display:grid;gap:3px;font-size:13px;position:relative}
+  #home .hi .ic{font-size:22px;line-height:1}#home .hi b{color:#fff}#home .hi small{color:#8fa3c8}#home .hi em{position:absolute;right:8px;top:8px;font-style:normal;color:#ffd54a;font-size:12px}
+  #home .hi.own{border-color:#2f7a46;background:#13261d}#home .hi.lock{opacity:.6}
+  #home .hi.q{grid-column:span 2;border-color:#ffd54a}#home .hi.wide{grid-column:1/-1}#home .hi .hu{color:#ffd54a;font-size:16px}
+  #home .qo{display:grid;grid-template-columns:1fr 1fr;gap:5px}#home .qo button.bad{border-color:#c0392b;opacity:.6}#home .bad{color:#ff8a7a;margin:4px 0 0;font-size:12.5px}
+  /* heti kimutatás */
+  #report .rs{color:#8fa3c8;font-size:12.5px;margin:0 0 10px}
+  #report .tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+  #report .t{background:#121c33;border:1px solid #2a3a5c;border-radius:10px;padding:8px;display:grid;gap:1px;text-align:center}
+  #report .t b{font-size:22px;color:#fff}#report .t span{font-size:12px;color:#c8d4ee}#report .t small{font-size:11px;color:#8fa3c8}
+  #report .t em{font-style:normal;font-size:11.5px}#report .up{color:#7fe0a0}#report .dn{color:#ff9a7a}
+  #report .bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:120px;margin:12px 0 2px;align-items:end}
+  #report .b{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;position:relative}
+  #report .b i{display:block;width:70%;min-height:2px;background:linear-gradient(#ffd54a,#d08a1c);border-radius:5px 5px 2px 2px}
+  #report .b span{font-size:11px;color:#c8d4ee;order:-1}#report .b small{font-size:11px;color:#8fa3c8}#report .b.now small{color:#ffd54a;font-weight:700}
+  #report .rec{display:grid;gap:6px}#report .r{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#121c33;border:1px solid #2a3a5c;border-radius:10px;padding:8px 10px}
+  #report .r div{display:grid;gap:2px;font-size:13px}#report .r b{color:#fff}#report .r small{color:#8fa3c8}#report .r span{color:#ffd54a;font-size:12.5px}#report .r .lk{color:#ff9a7a}
+  #report .gr{display:grid;gap:7px}#report .g{background:#121c33;border:1px solid #2a3a5c;border-radius:10px;padding:7px 10px;display:grid;gap:3px;font-size:13px}
+  #report .gh{display:flex;justify-content:space-between}#report .gh small{color:#8fa3c8}
+  #report .gb{position:relative;height:7px;background:#0a1222;border-radius:4px;overflow:hidden}#report .gb i,#report .gb u{position:absolute;left:0;top:0;height:100%;border-radius:4px}#report .gb i{background:#ff8a5a;z-index:1;height:60%}#report .gb u{background:#4a5a80}
+  #report .g .tip{color:#8fa3c8}#report .g .ex{color:#c8d4ee;font-size:12px}
+  #report .fw{display:flex;flex-wrap:wrap;gap:5px}#report .fw button,#report .fw .m{background:#121c33;border:1px solid #2a3a5c;border-radius:8px;padding:4px 8px;font-size:12.5px;color:#c8d4ee}#report .fw b{color:#fff}#report .fw small{color:#8fa3c8}
+  @media (max-width:600px){#report .tiles{grid-template-columns:repeat(3,1fr)}#home .hi.q{grid-column:1/-1}}
   #load{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#16284a,#05080f);z-index:9;transition:opacity .6s}
   #load.off{opacity:0;pointer-events:none}
   #load h2{margin:0;font-size:26px;letter-spacing:.5px}
@@ -141,6 +178,7 @@
     <button data-p="go" class="pri">▶ Folytatás <small>Esc</small></button>
     <button data-p="save">💾 Mentés</button>
     <button data-p="quit">💾 Mentés és kilépés a Szólétrába</button>
+    <button data-p="report">📊 Heti kimutatás</button>
   </div>
   <h3 class="pt">📅 Babiloni napok</h3>
   <div id="pday"></div>
@@ -159,7 +197,7 @@
     <div class="row"><span>Napszak</span><select class="sel" id="tod"><option value="real">Valós idő</option><option value="dawn">Hajnal</option><option value="day">Délután</option><option value="dusk">Naplemente</option><option value="eve">Este (zárás)</option><option value="night">Éjszaka (éjjeli piac)</option><option value="late">Késő éjjel</option></select></div>
     <div class="row"><span>Hang</span><div class="seg" id="snd"><button data-s="1">Be</button><button data-s="0">Ki</button></div></div>
     <div class="row"><span>Szavak</span><span class="wcount" id="wcount" style="width:auto">0 / 0 · lista</span></div>
-    <div class="help"><b>W A S D</b> / nyilak: séta · <b>Shift</b>: futás · <b>egér</b>: kamera · <b>görgő</b>: közel/távol · <b>M</b>: térkép<br><b>E</b>: beszélgetés, agyagtábla, szedés, leülés · Ha valamihez közel érsz, felbukkan az angol neve.<br>A felső teraszokat a Szólétra-rangod nyitja.</div>
+    <div class="help"><b>W A S D</b> / nyilak: séta · <b>Shift</b>: futás · <b>egér</b>: kamera · <b>görgő</b>: közel/távol · <b>M</b>: térkép<br><b>E</b>: beszélgetés, agyagtábla, szedés, leülés, a házad berendezése · Ha valamihez közel érsz, felbukkan az angol neve.<br>A felső teraszokat a Szólétra-rangod nyitja.</div>
   </div>
 </div>
 <div id="map" class="panel"><canvas id="mapc" width="368" height="392"></canvas></div>
@@ -173,6 +211,8 @@
 <div id="mission" class="panel"></div>
 <div id="task" class="panel"></div>
 <div id="dayq" class="panel"></div>
+<div id="home" class="panel"></div>
+<div id="report" class="panel"></div>
 <div id="tablet" class="panel"></div>
 <div id="talk" class="panel"></div>
 <div id="load"><h2>Szemiramisz függőkertje</h2><div class="bar"><i id="lbar"></i></div><div class="t" id="ltxt">Betöltés...</div></div>
