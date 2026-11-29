@@ -10,6 +10,7 @@ import { TEX } from './mats.js';
 import { GARDEN_WORDS } from './words.js';
 import { DAYS } from './daysdata.js';
 import { BAND } from './zigg.js';
+import { urBoardTexture } from './ur.js';
 import { HOME_ITEMS, HOME_BY, SHEKEL_PER, GUEST } from './homedata.js';
 import { emblem, TIERS, STEPS } from '../../emblems.js';
 
@@ -206,6 +207,11 @@ export function buildHomes(M, q, ctx) {
       { const ag = new THREE.TorusGeometry(.3, .03, 6, 16, Math.PI); put('iron', ag, u, 1.25, v, 0, 0, Math.PI); } for (const s of [-1, 1]) { const cg = new THREE.ConeGeometry(.06, .14, 6); put('iron', cg, u + s * .3, 1.28, v, 0, 0, s * .5); }
       trig('anchor', u, 1.2, 2.2);
     }
+    if (has('boardgame')) {   // úti emlék Urból: a királyi játék táblája az asztal közepén
+      const bm = new THREE.Mesh(new THREE.BoxGeometry(.46, .03, .17), [MT.wood, MT.wood, (MT.urboard ||= std({ map: urBoardTexture(), roughness: .6 })), MT.wood, MT.wood, MT.wood]);
+      bm.position.set(X(mid), .815, Z(6.2)); bm.rotation.y = Math.PI / 2; g.add(bm);
+      for (let k = 0; k < 4; k++) { const pc = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .012, 10), k % 2 ? MT.dark : MT.marble || MT.wood); pc.position.set(X(mid + .04 * (k % 2 ? 1 : -1)), .836, Z(6.05 + k * .08)); g.add(pc); }
+    }
     if (has('crown')) {
       const u = mid, v = D - .75; lathe('marble', [[0, 0], [.24, 0], [.24, .06], [.15, .12], [.13, .82], [.22, .88], [.22, .95], [0, .95]], u, 0, v, 1, 18);
       bx('cloth1', u - .17, .95, v - .17, u + .17, 1.03, v + .17);
@@ -272,6 +278,7 @@ export function buildHomes(M, q, ctx) {
       const W = GARDEN_WORDS[w], found = ctx.isFound(w), st = own[w];
       if (quiz && quiz.w === w) return `<div class="hi q"><b>${icon} Hogy mondod angolul?</b><div class="hu">${esc(W[1].split(',')[0])}</div><div class="qo">${quiz.opts.map((o, i) => `<button data-hq="${i}">${esc(o)}</button>`).join('')}</div>${quiz.msg || ''}</div>`;
       if (st) return `<div class="hi own"><span class="ic">${icon}</span><b>${esc(W[0])}</b><small>${esc(W[1].split(',')[0])}</small><button data-ht="${w}">${st === 1 ? 'Elrakom' : 'Kirakom'}</button></div>`;
+      if (price < 0) return `<div class="hi lock"><span class="ic">${icon}</span><b>${esc(W[0])}</b><small>🧭 úti emlék: Ur küldetéséért jár</small></div>`;
       if (!found) return `<div class="hi lock"><span class="ic">${icon}</span><b>???</b><small>🔒 ${esc(ctx.where(w))}</small><em>🪙 ${price}</em></div>`;
       const cd = cool[w] && cool[w] > Date.now();
       return `<div class="hi"><span class="ic">${icon}</span><b>${esc(W[0])}</b><small>${esc(W[1].split(',')[0])}</small><button data-hb="${w}" ${sh < price || cd ? 'disabled' : ''}>${cd ? 'Kicsit később' : sh < price ? `Kell még 🪙${price - sh}` : `Megveszem 🪙${price}`}</button></div>`;

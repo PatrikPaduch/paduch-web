@@ -4,11 +4,12 @@ import { GARDEN_WORDS, WORD_IDS } from './words.js';
 import { TABLETS as TABLETS0, TASKS } from './tablets.js';
 import { CONVOS, CITY_TABLETS } from './citydata.js';
 import { FREE } from './freedata.js';
+import { UR_CONVOS, CAPTAINS } from './urdata.js';
 import { HARBOUR_CONVOS, HARBOUR_TABLETS, HARBOUR_WORDS, RIDE_TALK } from './harbourdata.js';
 import { PALACE_CONVOS } from './palacedata.js';
 import { DAY_CONVOS } from './daysdata.js';
 import { TOWER_CONVOS, TOWER_WAIT, TRIALS, BRICK_POOL, GAP_ITEMS, ORDER_ITEMS, FLOORS, IDIOM_ITEMS, LISTEN_ITEMS, INTERP_ITEMS, SKY_GAP, STAR_POOL } from './zikkdata.js';
-Object.assign(CONVOS, HARBOUR_CONVOS, PALACE_CONVOS, TOWER_CONVOS, DAY_CONVOS);
+Object.assign(CONVOS, HARBOUR_CONVOS, PALACE_CONVOS, TOWER_CONVOS, DAY_CONVOS, UR_CONVOS);
 // Bábel tornya: melyik tanító hányadik emelet próbáját adja; a mázas téglák színe emeletenként
 const TOWER_NPC = { tbrick: 1, tforeman: 2, tworkers: 3, tmerchant: 4, tstory: 5, tenvoy: 6, tpriest: 7 };
 const BANDC = ['#efeae0', '#2a2a2e', '#7b2d6e', '#2c5aa8', '#d9772e', '#c7ccd4', '#d8a93a'];
@@ -158,6 +159,9 @@ export function createLearn(ctx) {
     if (b.dataset.k === 'task') { talkToGardener(true); return; }
     if (b.dataset.k === 'chat') { startConv('nabu'); return; }
     if (b.dataset.k === 'schat' && freeN) { startConv(freeN.id, freeN.n, true); return; }
+    if (b.dataset.k === 'trip' && capN) { talkEl.classList.remove('on'); ctx.trip && ctx.trip(capN.id, capN.n); return; }
+    if (b.dataset.k === 'cchat' && capN) { startConv(capN.id, capN.n, true); return; }
+    if (b.dataset.k === 'urgame') { talkEl.classList.remove('on'); ctx.urGame && ctx.urGame(); return; }
     if (b.dataset.k === 'free' && freeN) { talkEl.classList.remove('on'); conv = null; ctx.free && ctx.free(freeN.id, freeN.n); return; }
     if (b.dataset.k === 'bchat') { startConv('boatman', boatN, true); return; }
     if (b.dataset.k === 'cross') {
@@ -234,7 +238,7 @@ export function createLearn(ctx) {
 
   /* ---------- beszélgetések: az NPC angolul mond valamit, te választod ki a jó angol választ ---------- */
   const CD = ld('kert-beszelgetes', {});        // beszélgetés-kulcs -> utolsó teljesítés napja
-  let conv = null, freeN = null;
+  let conv = null, freeN = null, capN = null;
   const HELLO = [['Hello! Do you have a moment to talk?', 'Szia! Van egy perced beszélgetni?'], ['Good day! What brings you here?', 'Jó napot! Mi járatban vagy?'], ['Ah, hello! Nice to see you.', 'Á, szia! Örülök, hogy látlak.']];
   /* ---------- a révész: átkelés a túlpartra (Ezüst csillagtól), viteldíj = egy jó angol válasz ---------- */
   let boatN = null, fare = null, ride = null, rideQ = null;
@@ -379,6 +383,14 @@ export function createLearn(ctx) {
     if (PAL_FLOW[id]) { const P = CD._palota || { step: 0 }; if (P.step < PAL_FLOW[id] - 1) { if (n) who = { name: n.name, person: n.person, x: n.x, z: n.z }; const w = PAL_WAIT[id]; talk(w[0], w[1]); return; } }
     if (n) who = { name: n.name, person: n.person, x: n.x, z: n.z };
     let ci = list.findIndex((c, i) => CD[id + i] !== dstr(0)); if (ci < 0) ci = Math.floor(Math.random() * list.length);
+    if (!chat && n && CAPTAINS[id]) {   // hajóskapitány: utazás vagy beszélgetés
+      capN = { id, n }; const h = CAPTAINS[id].hello;
+      talk(h[0], h[1], `<button data-k="trip" class="pri">⛵ ${id === 'captain' ? 'Utazás' : 'Vissza Babilonba'}</button><button data-k="cchat">💬 Beszélgessünk</button>`); return;
+    }
+    if (!chat && n && id === 'gamer') {   // Lu-Nanna: Ur királyi játéka
+      capN = { id, n };
+      talk('Shall we play the Royal Game? Or do you want to talk first?', 'Játsszunk a királyi játékkal? Vagy előbb beszélgessünk?', `<button data-k="urgame" class="pri">🎲 Ur királyi játéka</button><button data-k="cchat">💬 Beszélgessünk</button>`); return;
+    }
     if (!chat && n && FREE[id] && ctx.free) {   // választás: a megírt beszélgetés vagy a szabad
       freeN = { id, n }; const h = HELLO[(id.length + new Date().getDate()) % HELLO.length];
       talk(h[0], h[1], `<button data-k="schat" class="pri">💬 ${esc(list[ci].title)}</button><button data-k="free" class="pri">🗣 Szabad beszélgetés</button></div><p class="why" style="color:#8fa3c8;font-size:13px;margin:6px 0 0">A szabad beszélgetésben nincsenek megadott válaszok: a saját szavaiddal beszélsz, írva vagy hangosan.<div>`);

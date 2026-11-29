@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GARDEN_WORDS } from './words.js';
+import { UR_WORDS } from './urdata.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const dstr = (off = 0) => { const d = new Date(); d.setDate(d.getDate() + off); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -20,6 +21,7 @@ const TYPES = [
   { name: 'tulipán', icon: '🌷', cols: ['#e8352e', '#ff7a2e', '#d81e5b'] },       // B1
   { name: 'rózsa', icon: '🌹', cols: ['#a83ad8', '#e85aa8', '#7a3ae8'] },         // B2, C1
   { name: 'lótusz', icon: '🪷', cols: ['#ff9ac8', '#fff0f6', '#ffb8d8'] },        // a kertben talált szavak
+  { name: 'datolyapálma', icon: '🌴', cols: ['#4f9a3a', '#6aa83a', '#3f8a46'] },  // Ur szavai
 ];
 const THIRST = ['', 'szomjas', 'hervad', 'kiszáradt'];
 
@@ -48,6 +50,7 @@ export function buildSzokert(M, q, ctx) {
   G.h1 = new THREE.LatheGeometry([[0, 0], [.03, .006], [.046, .04], [.05, .08], [.042, .105]].map(([a, b]) => new THREE.Vector2(a, b)), 10);   // tulipán
   { const rs = []; for (let r = 0; r < 3; r++) { const rg = new THREE.LatheGeometry([[0, 0], [.022 + r * .016, .01], [.03 + r * .02, .045 - r * .006], [.026 + r * .019, .062 - r * .012]].map(([a, b]) => new THREE.Vector2(a, b)), 9); rg.rotateY(r * .7); rs.push(rg); } G.h2 = mergeGeometries(rs); }   // rózsa
   { const ps = []; for (let r = 0; r < 2; r++) for (let i = 0; i < 8; i++) { const pg = new THREE.ConeGeometry(.022, .07, 4); pg.scale(1, 1, .35); pg.translate(0, .035, 0); pg.rotateX(r ? .55 : 1.0); pg.translate(0, 0, 0); pg.rotateY(i / 8 * Math.PI * 2 + r * .4); ps.push(pg); } G.h3 = mergeGeometries(ps); }   // lótusz
+  { const fs = []; for (let i = 0; i < 7; i++) { const fg = new THREE.ShapeGeometry(leafShape, 4); fg.scale(.9, 1.3, 1); fg.rotateX(-1.15); fg.rotateY(i / 7 * Math.PI * 2); fs.push(fg); } const dg = new THREE.SphereGeometry(.018, 6, 4); dg.translate(.02, -.02, 0); fs.push(dg); G.h4 = mergeGeometries(fs.map(g => g.index ? g.toNonIndexed() : g)); }   // kis pálma
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _v = new THREE.Vector3();
   const GREEN = new THREE.Color('#3f8a2e'), YGREEN = new THREE.Color('#8aa83a'), OLIVE = new THREE.Color('#8a7a3a'), BROWN = new THREE.Color('#7a5a34');
 
@@ -107,13 +110,13 @@ export function buildSzokert(M, q, ctx) {
     for (const [id, p] of Object.entries(WS)) { if (!p || !(p.box >= 1)) continue; const w = map.get(id); if (!w) continue; out.push({ src: 's', id, en: w.en, hu: w.hu, sen: w.sen, shu: w.shu, type: TYPE_OF[w.level] ?? 1, box: p.box, due: p.due, learned: p.learned || '2000-01-01' }); }
     const L = ctx.learn(), RV = L ? L.rv() : {}, nd = ((L && L.cd()._naplo) || {}).d || {}, seen = {};
     for (const [d, v] of Object.entries(nd)) for (const id of (v.w || [])) if (!seen[id] || d < seen[id]) seen[id] = d;
-    for (const [id, r] of Object.entries(RV)) { const gw = GARDEN_WORDS[id]; if (!gw || !ctx.isFound(id)) continue; out.push({ src: 'k', id, en: gw[0], hu: gw[1], sen: gw[2] || '', shu: gw[3] || '', type: 3, box: r.box, due: r.due, learned: seen[id] || '2000-01-01' }); }
+    for (const [id, r] of Object.entries(RV)) { const gw = GARDEN_WORDS[id]; if (!gw || !ctx.isFound(id)) continue; out.push({ src: 'k', id, en: gw[0], hu: gw[1], sen: gw[2] || '', shu: gw[3] || '', type: UR_WORDS[id] ? 4 : 3, box: r.box, due: r.due, learned: seen[id] || '2000-01-01' }); }
     out.sort((a, b) => (a.learned < b.learned ? -1 : a.learned > b.learned ? 1 : 0) || (hash(a.id) - hash(b.id)));
     for (const p of out) { p.st = stageOf(p); p.th = thirstOf(p); }
     return out;
   }
   // tömör leírás a szomszéd udvarához (szinkronnal megy át): egy karakter növényenként
-  const encode = list => list.slice(-800).map(p => String.fromCharCode(0x30 + p.type * 32 + p.st * 4 + p.th)).join('');
+  const encode = list => list.slice(-800).map(p => String.fromCharCode(0x30 + Math.min(3, p.type) * 32 + p.st * 4 + p.th)).join('');
   const decode = s => [...String(s || '')].slice(0, 800).map(ch => { const v = ch.charCodeAt(0) - 0x30; return v < 0 || v > 127 ? null : { type: v >> 5, st: (v >> 2) & 7, th: v & 3, id: '' }; }).filter(p => p && p.st >= 1 && p.type < 4);
 
   /* ---------- elrendezés és rajzolás ---------- */
@@ -130,10 +133,10 @@ export function buildSzokert(M, q, ctx) {
     if (Y.im) { for (const m of Object.values(Y.im)) { Y.g.remove(m); m.dispose(); } }
     const list = Y.plants, L = layout(Y, list.length), show = list.slice(-L.cap), k = Math.min(1.15, Math.max(.62, L.s / .4));
     Y.slots = L.slots; Y.shown = show;
-    const cnt = { leaf: 0, stem: 0, bud: 0, h0: 0, h1: 0, h2: 0, h3: 0 }, N = show.length;
+    const cnt = { leaf: 0, stem: 0, bud: 0, h0: 0, h1: 0, h2: 0, h3: 0, h4: 0 }, N = show.length;
     const im = Y.im = {
       leaf: new THREE.InstancedMesh(G.leaf, MT.leaf, N || 1), stem: new THREE.InstancedMesh(G.stem, MT.stem, 3 * N || 1), bud: new THREE.InstancedMesh(G.bud, MT.bud, N || 1),
-      h0: new THREE.InstancedMesh(G.h0, MT.head, 3 * N || 1), h1: new THREE.InstancedMesh(G.h1, MT.head, 3 * N || 1), h2: new THREE.InstancedMesh(G.h2, MT.head, 3 * N || 1), h3: new THREE.InstancedMesh(G.h3, MT.head, 3 * N || 1),
+      h0: new THREE.InstancedMesh(G.h0, MT.head, 3 * N || 1), h1: new THREE.InstancedMesh(G.h1, MT.head, 3 * N || 1), h2: new THREE.InstancedMesh(G.h2, MT.head, 3 * N || 1), h3: new THREE.InstancedMesh(G.h3, MT.head, 3 * N || 1), h4: new THREE.InstancedMesh(G.h4, MT.head, 3 * N || 1),
     };
     const put = (key, x, y, z, rx, ry, rz, sc, col) => { _e.set(rx, ry, rz, 'YXZ'); _q.setFromEuler(_e); _m.compose(_p.set(x, y, z), _q, _s.set(sc, sc, sc)); const i = cnt[key]++; im[key].setMatrixAt(i, _m); im[key].setColorAt(i, col); };
     show.forEach((p, i) => {
@@ -256,7 +259,7 @@ export function buildSzokert(M, q, ctx) {
     cur = { mode: 'board' };
     open(`<span class="tag">🌿 A Szókerted</span><h2>Szókert</h2><p class="pi">Minden megtanult szavad egy növény. Ha időben ismétled, nő és kivirágzik; ha elhanyagolod, hervadni kezd. Az öntözés ismétlés: ugyanúgy számít, mint a Szólétrában.</p>
       <div class="st"><span>🌸 ${c.bloom}<small>virágzik</small></span><span>🌿 ${c.grow}<small>nő</small></span><span>💧 ${c.thirsty}<small>szomjas</small></span><span>🍂 ${c.dry}<small>kiszáradt</small></span></div>
-      <p class="pi">${TYPES.map(t => `${t.icon} ${t.name}`).join(' · ')}: A2, B1, B2 szavak és a kertben talált szavak.</p>
+      <p class="pi">${TYPES.map(t => `${t.icon} ${t.name}`).join(' · ')}: A2, B1, B2 szavak, a kertben talált szavak és Ur szavai.</p>
       ${due.length ? `<div class="row2"><button data-z="round" class="pri">💧 Locsolókör (${Math.min(due.length, 20)} szomjas növény)</button></div>${due.length > 20 ? `<p class="pi">Egyszerre legfeljebb 20; utána indíthatsz újat.</p>` : ''}` : '<p class="good">✓ Ma minden növény meg van öntözve.</p>'}
       ${due.length ? `<h3>A legszomjasabbak</h3><div class="fw">${due.slice(0, 12).map(p => `<span class="m">${TYPES[p.type].icon} ${esc(p.hu.split(',')[0])} <small>${THIRST[p.th]}</small></span>`).join('')}</div>` : ''}`);
     el.onclick = clickZ;

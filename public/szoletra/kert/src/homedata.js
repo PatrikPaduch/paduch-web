@@ -10,6 +10,8 @@ export const HOME_ITEMS = [
   ['umbrella', '☂', 12, 'A napok emlékei'], ['sheaf', '🌾', 10, 'A napok emlékei'], ['bunting', '🎏', 12, 'A napok emlékei'],
   ['pearl', '🦪', 30, 'A napok emlékei'], ['trumpet', '📯', 18, 'A napok emlékei'],
   ['anchor', '⚓', 20, 'Ritkaságok'], ['crown', '👑', 60, 'Ritkaságok'], ['constellation', '✨', 40, 'Ritkaságok'],
+  // úti emlékek: nem lehet megvenni, a városok küldetéséért járnak (ár: -1)
+  ['boardgame', '🎲', -1, 'Úti emlékek'],
 ];
 export const HOME_BY = Object.fromEntries(HOME_ITEMS.map(r => [r[0], r]));
 export const SHEKEL_PER = 5;

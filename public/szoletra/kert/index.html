@@ -190,6 +190,33 @@
   #szk .good{color:#7fe0a0;margin:8px 0 0}#szk .bad{color:#ff9a7a;margin:8px 0 0}#szk .row2{display:flex;gap:6px;margin-top:8px}
   #szk .st{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}#szk .st span{background:#121c33;border:1px solid #2a3a5c;border-radius:10px;padding:7px;text-align:center;font-size:20px;color:#fff;display:grid}#szk .st small{font-size:11.5px;color:#8fa3c8}
   #szk .fw{display:flex;flex-wrap:wrap;gap:5px}#szk .fw .m{background:#121c33;border:1px solid #2a3a5c;border-radius:8px;padding:3px 8px;font-size:12.5px;color:#c8d4ee}#szk .fw small{color:#ffb35a}
+
+  /* utazás: a kapitány térképe, a hajóút, Ur küldetése, Ur királyi játéka */
+  #trip{left:50%;top:50%;transform:translate(-50%,-50%);width:min(600px,95vw);max-height:88vh;overflow:auto;overflow-x:hidden;box-sizing:border-box;padding:14px 18px 16px;display:none;z-index:8}
+  #trip.on{display:block}#trip h2{margin:4px 0 8px;color:#ffd54a;font-size:20px}#trip canvas{width:100%;border-radius:10px;border:2px solid #6a4a28;display:block}
+  #trip .x{position:absolute;right:10px;top:8px;background:none;border:0;color:#8fa3c8;font-size:18px;cursor:pointer}
+  #trip button,#voyage button,#urgame button{background:#16233f;border:1px solid #2d3f6b;color:#eef3ff;border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit;font-size:13px}
+  #trip button:hover:not(:disabled),#voyage button:hover:not(:disabled),#urgame button:hover:not(:disabled){border-color:#3fa0ff}
+  #trip button.pri,#voyage button.pri,#urgame button.pri{background:#1d4a8a;border-color:#3fa0ff}#trip button:disabled{opacity:.5;cursor:default}
+  #trip .dl{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}#trip .dl button{text-align:left;display:grid;gap:2px;padding:8px 10px}#trip .dl small{color:#8fa3c8}#trip .dl em{color:#7fe0a0;font-style:normal;font-size:12px}
+  #trip .pi{color:#8fa3c8;font-size:13px}#trip .qo{display:grid;grid-template-columns:1fr 1fr;gap:6px}#trip .qo button{padding:9px;font-size:15px}#trip .bad{color:#ff9a7a;font-size:13px}#trip .row2{display:flex;gap:6px;margin-top:8px}
+  #voyage{position:fixed;inset:0;background:rgba(8,12,22,.88);display:none;z-index:20;align-items:center;justify-content:center}
+  #voyage.on{display:flex}#voyage .vin{width:min(680px,96vw);background:#0f1830;border:1px solid #2d3f6b;border-radius:14px;padding:12px 16px 14px;color:#eef3ff}
+  #voyage canvas{width:100%;border-radius:10px;border:2px solid #6a4a28;display:block;margin:6px 0}#voyage .en{font-size:16px;margin:4px 0}#voyage .hu{color:#8fa3c8;font-size:14px;margin:2px 0 6px}
+  #voyage .vq{display:grid;gap:5px;margin-top:6px}#voyage .vq small{color:#ffd54a}#voyage .vq button.ok{border-color:#2f7a46;background:#163a2a}#voyage .vq button.bad{border-color:#c0392b;background:#3a1a1a}#voyage .row2{display:flex;justify-content:flex-end;margin-top:8px}
+  #utq{right:12px;top:330px;width:196px;padding:9px 11px;display:none;font-size:13px}#utq.on{display:block}#utq b{color:#ffd54a}#utq small{color:#8fa3c8;display:block;margin-top:3px}
+  #urgame{left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,96vw);max-height:92vh;overflow:auto;padding:14px 16px;display:none;z-index:9}
+  #urgame.on{display:block}#urgame .x{position:absolute;right:10px;top:8px;background:none;border:0;color:#8fa3c8;font-size:18px;cursor:pointer}
+  #urgame .board{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;background:#2a1a10;padding:8px;border-radius:10px;margin:6px 0}
+  #urgame .sq{aspect-ratio:1;border-radius:6px;background:radial-gradient(circle,#efe3c4 0 36%,#24499a 38% 100%);display:flex;align-items:center;justify-content:center;position:relative}
+  #urgame .sq.ros{background:radial-gradient(circle,#c23a2a 0 22%,#efe3c4 24% 40%,#c23a2a 42% 52%,#1c3f8a 54% 100%)}#urgame .gap{aspect-ratio:1}
+  #urgame .sq.tgt{outline:3px solid #7fe0a0}
+  #urgame .pc{display:inline-block;width:62%;aspect-ratio:1;border-radius:50%;box-shadow:0 2px 4px rgba(0,0,0,.6)}#urgame .pc.w{background:radial-gradient(circle at 35% 35%,#fff,#d8d0bc);border:2px solid #8a7a5a}
+  #urgame .pc.k{background:radial-gradient(circle at 35% 35%,#555,#111);border:2px solid #000}#urgame .pc.can{outline:3px solid #ffd54a;cursor:pointer;animation:fblink 1s infinite}#urgame .pc.sel{outline:3px solid #7fe0a0}
+  #urgame .pile{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:30px}#urgame .pile .pc{width:22px}#urgame .pile small{color:#8fa3c8;margin-left:6px}#urgame .pile[data-m]{cursor:pointer}
+  #urgame .ctl{display:flex;gap:10px;align-items:center;margin-top:6px}#urgame .dice i{font-style:normal;font-size:22px;color:#8a7050;margin-right:4px}#urgame .dice i.on{color:#ffd54a;text-shadow:0 0 6px #ffb02e}#urgame .n{font-size:22px;color:#fff;min-width:18px}
+  #urgame .msg{color:#c8d4ee;font-size:14px;min-height:20px;margin:6px 0}#urgame .rules{color:#8fa3c8;font-size:12px;margin:4px 0 0}
+  #urgame .gq{background:#2a2410;border:1px solid #6a5a20;border-radius:10px;padding:8px 10px;margin-top:6px;color:#ffe9a0}#urgame .gq p{margin:2px 0 6px}#urgame .qo{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
   #load{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#16284a,#05080f);z-index:9;transition:opacity .6s}
   #load.off{opacity:0;pointer-events:none}
   #load h2{margin:0;font-size:26px;letter-spacing:.5px}
@@ -252,6 +279,10 @@
 <div id="report" class="panel"></div>
 <div id="free" class="panel"></div>
 <div id="szk" class="panel"></div>
+<div id="trip" class="panel"></div>
+<div id="voyage"></div>
+<div id="urgame" class="panel"></div>
+<div id="utq" class="panel"></div>
 <div id="tablet" class="panel"></div>
 <div id="talk" class="panel"></div>
 <div id="load"><h2>Szemiramisz függőkertje</h2><div class="bar"><i id="lbar"></i></div><div class="t" id="ltxt">Betöltés...</div></div>

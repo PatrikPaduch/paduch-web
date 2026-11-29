@@ -3,6 +3,7 @@ import { HARBOUR_WORDS } from './harbourdata.js';
 import { PALACE_WORDS } from './palacedata.js';
 import { TOWER_WORDS } from './zikkdata.js';
 import { DAY_WORDS } from './daysdata.js';
+import { UR_WORDS } from './urdata.js';
 // Kertszavak: ha a törpe a közelébe ér, felbukkan az angol neve. Az első felfedezés +5 pont, és a szó
 // bekerül a Szólétra szavai közé (saját szó, "kert" témával). [angol, magyar, példamondat, fordítás, szint]
 export const GARDEN_WORDS = {
@@ -57,4 +58,7 @@ export const TOWER_IDS = Object.keys(TOWER_WORDS);
 // a változatos napok szavai (csak a saját napjukon találhatók meg) "város" témával
 for (const [k, v] of Object.entries(DAY_WORDS)) GARDEN_WORDS[k] = [...v, 'város'];
 export const DAY_IDS = Object.keys(DAY_WORDS);
+// Ur, a Hold városa (az első úti cél Babilonból) "Ur" témával
+for (const [k, v] of Object.entries(UR_WORDS)) GARDEN_WORDS[k] = [...v, 'Ur'];
+export const UR_IDS = Object.keys(UR_WORDS);
 export const WORD_IDS = Object.keys(GARDEN_WORDS);

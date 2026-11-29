@@ -56,6 +56,10 @@ export const pick = a => a[Math.floor(sr() * a.length)];
 
 /* ---------- lépcsők: téglalap, a tengely mentén lineáris magasság ---------- */
 export const STAIRS = [];
+// más városok (pl. Ur) lépcsői és teraszai külön listában: a kert lépcső-építője és rangzára ezeket nem látja
+export const XSTAIRS = [];
+// más városok járható területei (a blocked() ezeken belül is enged járni): [x0, z0, x1, z1]
+export const XAREAS = [];
 function run(side, w, from, to) {
   for (let i = from; i < to; i++) {
     const outer = i === 0 ? LV[0].r + 8 : LV[i - 1].r, inner = LV[i].r, h0 = i === 0 ? 0 : LV[i - 1].h, h1 = LV[i].h;
@@ -83,6 +87,7 @@ export const bridgeH = x => { const t = Math.min(1, Math.max(0, (x - BRIDGE.x0) 
 
 export function heightAt(x, z) {
   for (const s of STAIRS) if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) { const a = s.ax === 'z' ? z : x; return s.h0 + (s.h1 - s.h0) * (a - s.a0) / (s.a1 - s.a0); }
+  if (z < -1400) { for (const s of XSTAIRS) if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) { const a = s.ax === 'z' ? z : x; return s.a1 === s.a0 ? s.h0 : s.h0 + (s.h1 - s.h0) * (a - s.a0) / (s.a1 - s.a0); } return 0; }
   if (x > 84 && z > ZG.z0 && z < ZG.z1) return zigHeight(x, z);
   if (x < -81.6) { for (const s of PAL_STAIRS) if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) { const a = s.ax === 'z' ? z : x; return s.h0 + (s.h1 - s.h0) * (a - s.a0) / (s.a1 - s.a0); } for (const L of [PAL.l2, PAL.l1]) if (x >= L.x0 && x <= L.x1 && z >= L.z0 && z <= L.z1) return L.h; }
   const m = Math.max(Math.abs(x), Math.abs(z));
@@ -106,7 +111,8 @@ export function blocked(x, z, rad = .35) {
   const inR = (R, m = .9) => x > R.x0 + m && x < R.x1 - m && z > R.z0 + m && z < R.z1 - m;
   const inPal = x < -78 && (inR(PAL.gate, 0) || inR(PAL.fore, .5) || inR(PAL.st1, .3) || inR(PAL.l1) || inR(PAL.st2, .3) || inR(PAL.l2) || (x > PAL.st1.x0 - 1 && x < PAL.st1.x0 + 1 && z > PAL.st1.z0 + .3 && z < PAL.st1.z1 - .3) || (z > PAL.st2.z0 - 1 && z < PAL.st2.z0 + 1 && x > PAL.st2.x0 + .3 && x < PAL.st2.x1 - .3) || (z > PAL.st2.z1 - 1 && z < PAL.st2.z1 + 1 && x > PAL.st2.x0 + .3 && x < PAL.st2.x1 - .3));
   const inZig = x > 78 && (inR(ZGATE, 0) || (x > ZG.x0 + .9 && x < ZG.x1 - .9 && z > ZG.z0 + .9 && z < ZG.z1 - .9));
-  if (!inGarden && !inGate && !inCity && !onPier && !inHarb && !onFPier && !inPal && !inZig) return true;
+  const inX = z < -1400 && XAREAS.some(A => x > A[0] && x < A[2] && z > A[1] && z < A[3]);
+  if (!inGarden && !inGate && !inCity && !onPier && !inHarb && !onFPier && !inPal && !inZig && !inX) return true;
   if (inLake(x, z) && !onIsland(x, z) && !onBridge(x, z)) return true;
   if (x > BASIN.x0 && x < BASIN.x1 && z > BASIN.z0 && z < BASIN.z1) return true;
   for (const [a, b, c, d] of CANALS) if (x > a - .3 && x < b + .3 && z > c - .3 && z < d + .3) return true;
