@@ -10314,6 +10314,11 @@ try{const L=localStorage.getItem('karamja_gfx');if(L&&GFX.P[L]&&L!=='high')gfxAp
 // teljes képernyő + service worker (gyorsabb újratöltés, telefonra kitehető)
 document.getElementById('fsBtn').onclick=()=>{const d=document.documentElement;if(!document.fullscreenElement){(d.requestFullscreen||d.webkitRequestFullscreen||function(){}).call(d)}else{(document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document)}};
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+// ================= v91: a helyi mentés újratöltése, miután minden modul felvette a saját tárgyait
+// A korai applySave(localD) a késői modulok (pl. Hajnalföld) előtt fut, és eldobja a még ismeretlen tárgyakat
+// (táska, bank, felszerelés), megbízást és háziállatot; utána a csonka állapot visszamentődött. Itt már minden
+// ITEMS és MON ismert, ezért a mentést még egyszer betöltjük, a memóriában lévő eredeti localD-ből.
+if(localD){try{applySave(localD)}catch(err){console.error('v91 újratöltés',err)}}
 requestAnimationFrame(animate);
 </script>
 </body>
