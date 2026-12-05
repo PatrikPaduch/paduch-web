@@ -5913,6 +5913,7 @@ function animate(now){
     }else mv=wander(s,2,dt,14,(x,z)=>{const h=height(x,z),zx=zoneOf(x);return zx===3?h<6:zx===12?(h>0.7&&!kOnWall(x-KX,z)):zx===14?h>0.7:h>3});
     m.position.y=s.seaY!=null?s.seaY:height(m.position.x,m.position.z)+(s.flyH||0);
     if(s.burnT>0){s.burnT-=dt;s.burnTick=(s.burnTick||0)-dt;if(s.burnTick<=0){s.burnTick=1;s.hp=Math.max(0,s.hp-1);splat(m.position,1);if(s.hp<=0){s.burnT=0;monsterDie(s);continue}}}
+    if(m.userData.anim)m.userData.anim(t,mv);
     if(s.kind==='snake'){const segs=m.userData.segs;for(let i=0;i<segs.length;i++)segs[i].position.x=Math.sin(t*(mv?9:2)+i*0.9)*0.22}
     if(s.kind==='scorpion')m.rotation.z=mv?Math.sin(t*14)*0.05:0;
     if(s.kind==='lavaspirit'){m.position.y+=0.6+Math.sin(t*2)*0.3;m.userData.body.rotation.y+=dt;for(let i=0;i<m.userData.rocks.length;i++){const r=m.userData.rocks[i];r.position.x=Math.cos(t*0.8+i*1.05)*1.1;r.position.z=Math.sin(t*0.8+i*1.05)*1.1}}
@@ -9045,12 +9046,12 @@ const SGM=(()=>{const L=ML,{Rn,lin,flat,glow,ghost,blob,at,seg,ball,box,cone,cha
   function griffin(){const g=MON.griff.build();return g}
   return {drake,lizard,cultist,golem,griffin}})();
 Object.assign(MON,{
-  hamusarkanyfioka:{name:'Hamusárkány-fióka',level:82,hp:210,maxHit:16,acc:0.76,speed:5,aggroD:9,aggroN:10,sl:75,build:()=>SGM.drake(0x4a3a36,0.6,true),drops:[['sarkanycsont',0.5],['lavako',0.3]],smallfire:true},
+  hamusarkanyfioka:{name:'Hamusárkány-fióka',level:82,hp:210,maxHit:16,acc:0.76,speed:5,aggroD:9,aggroN:10,sl:75,build:()=>{SGM.drake(0x4a3a36,0.6,true);return SK3.KIND.hamusarkanyfioka()},drops:[['sarkanycsont',0.5],['lavako',0.3]],smallfire:true},
   lavagyikor:{name:'Lávagyík-őr',level:85,hp:260,maxHit:18,acc:0.77,speed:4,aggroD:8,aggroN:9,sl:78,build:()=>SGM.lizard(),drops:[['lavagyikpikkely',0.6],['lavako',0.7]],dive:true},
   sarkanykultista:{name:'Sárkánykultista mágus',level:86,hp:230,maxHit:17,acc:0.8,speed:4,aggroD:11,aggroN:12,build:()=>SGM.cultist(),drops:[['runa',0.8],['hamubot',0.03],['lavako',0.3]],caster:true},
-  vorossarkany:{name:'Vörös sárkány',level:88,hp:420,maxHit:20,acc:0.76,speed:4.5,aggroD:9,aggroN:10,sl:82,build:()=>SGM.drake(0x8a1a10,1.25,false),drops:[['sarkanycsont',0.9],['vorossarkanybor',0.6],['sarkanykard',0.04]],dfire:true},
+  vorossarkany:{name:'Vörös sárkány',level:88,hp:420,maxHit:20,acc:0.76,speed:4.5,aggroD:9,aggroN:10,sl:82,build:()=>{SGM.drake(0x8a1a10,1.25,false);return SK3.KIND.vorossarkany()},drops:[['sarkanycsont',0.9],['vorossarkanybor',0.6],['sarkanykard',0.04]],dfire:true},
   obszidiangolem:{name:'Obszidiángólem',level:90,hp:450,maxHit:22,acc:0.72,speed:2.6,aggroD:8,aggroN:9,sl:85,build:()=>SGM.golem(),drops:[['obszidian',0.8],['runaerc',0.4],['orichalkumerc',0.15]]},
-  ignivor:{name:'Ignivor, a Hamusárkány',level:92,hp:820,maxHit:22,acc:0.8,speed:4,aggroD:22,aggroN:22,build:()=>SGM.drake(0x2a2220,2.1,true),drops:[['ignivorpikkely',1],['sarkanycsont',1],['obszidian',1]]}});
+  ignivor:{name:'Ignivor, a Hamusárkány',level:92,hp:820,maxHit:22,acc:0.8,speed:4,aggroD:22,aggroN:22,build:()=>{SGM.drake(0x2a2220,2.1,true);return SK3.KIND.ignivor()},drops:[['ignivorpikkely',1],['sarkanycsont',1],['obszidian',1]]}});
 BOSSES.push('ignivor');
 const SGL=(()=>{const S=HSG,[VX0,VZ0]=S.v,[FX,FZ]=S.f,L=[];const R=Math.random;
   const hurt=(n,txt)=>{if(prayers.has('oltalom'))n=Math.floor(n/2);hp=Math.max(0,hp-n);splat(player.position,n);updateHp();if(txt)chat(txt,'fight');if(hp<=0)die()};
@@ -10519,6 +10520,136 @@ const FPSM=(()=>{const el=document.createElement('div');el.id='fpsM';el.title='K
   el.onclick=e=>{e.stopPropagation();det=!det;try{localStorage.setItem('karamja_fps',det?'1':'0')}catch(err){}show()};
   const tick=()=>{const now=performance.now(),d=now-prev;prev=now;n++;if(d>worst)worst=d;if(now-t0<500)return;S.fps=n*1000/(now-t0);S.ms=(now-t0)/n;S.worst=worst;n=0;t0=now;worst=0;show()};
   {const _g=gfxTick;gfxTick=function(){_g();tick()}}return S})();
+// ================= v93: RS3 irányú sárkánymodell (SK3): gerinc mentén formált, simán árnyalt, pikkelyes test; a Vörös sárkány, a Hamusárkány-fióka és Ignivor új alakja =================
+// Karamja v93 próba: RS3 irányú sárkány. Egy paraméteres építő (SK3.build) és három előbeállítás (A klasszikus, B wyvern, C ősi vértes).
+// Csak a THREE kell hozzá; nem fogyaszt a játék rnd()/Rn() sorozatából. A modell +z felé néz, a talpa y=0-n áll.
+window.SK3 = (function () {
+  const V3 = THREE.Vector3, C = THREE.Color;
+  const lin = h => new C(h).convertSRGBToLinear();
+  const h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s) };
+  const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); return (h2(xi, yi) * (1 - u) + h2(xi + 1, yi) * u) * (1 - v) + (h2(xi, yi + 1) * (1 - u) + h2(xi + 1, yi + 1) * u) * v };
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, v) => { const t = cl((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) };
+  const cr = (p0, p1, p2, p3, k) => 0.5 * ((2 * p1) + (-p0 + p2) * k + (2 * p0 - 5 * p1 + 4 * p2 - p3) * k * k + (-p0 + 3 * p1 - 3 * p2 + p3) * k * k * k);
+  let seedN = 1; const R = () => { seedN = (seedN * 16807) % 2147483647; return seedN / 2147483647 };
+  // --- textúrák: pikkely (szürkeárnyalat, a csúcsszínt szorozza), repedés (izzó erek) ---
+  let TX = null;
+  function textures() {
+    if (TX) return TX; const mk = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t };
+    const scale = mk(256, 256, (c, w, h) => { c.fillStyle = '#b4b4b4'; c.fillRect(0, 0, w, h); const sw = 32, shh = 22; for (let r = -1; r < h / shh + 1; r++)for (let q = -1; q < w / sw + 1; q++) { const x = q * sw + (r % 2 ? sw / 2 : 0), y = r * shh; const g = c.createLinearGradient(x, y, x, y + shh * 1.5); g.addColorStop(0, '#f4f4f4'); g.addColorStop(0.6, '#c8c8c8'); g.addColorStop(1, '#8a8a8a'); c.fillStyle = g; c.beginPath(); c.moveTo(x - sw / 2, y); c.quadraticCurveTo(x - sw / 2, y + shh * 1.5, x, y + shh * 1.55); c.quadraticCurveTo(x + sw / 2, y + shh * 1.5, x + sw / 2, y); c.closePath(); c.fill(); c.strokeStyle = 'rgba(40,40,40,0.55)'; c.lineWidth = 2; c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y + 4); c.lineTo(x, y + shh * 1.2); c.stroke() } });
+    const plate = mk(128, 128, (c, w, h) => { c.fillStyle = '#d8d8d8'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) { const g = c.createLinearGradient(0, y, 0, y + 32); g.addColorStop(0, '#ffffff'); g.addColorStop(0.75, '#c4c4c4'); g.addColorStop(1, '#7a7a7a'); c.fillStyle = g; c.fillRect(0, y, w, 32); c.fillStyle = 'rgba(30,30,30,0.5)'; c.fillRect(0, y + 30, w, 2) } });
+    const crack = mk(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.lineCap = 'round'; let s = 7; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }; for (let i = 0; i < 26; i++) { let x = r() * w, y = r() * h, a = r() * 6.28; for (const [lw, col] of [[7, 'rgba(255,90,10,0.35)'], [3, 'rgba(255,150,30,0.9)'], [1.2, 'rgba(255,240,160,1)']]) { let px = x, py = y, pa = a; let s2 = i * 97 + 3; const r2 = () => { s2 = (s2 * 16807) % 2147483647; return s2 / 2147483647 }; c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(px, py); for (let k = 0; k < 9; k++) { pa += (r2() - 0.5) * 1.5; px += Math.cos(pa) * 16; py += Math.sin(pa) * 16; c.lineTo(px, py) } c.stroke() } } });
+    crack.encoding = THREE.sRGBEncoding; return TX = { scale, plate, crack }
+  }
+  // --- cső a vezérpontok mentén: cps = [[x,y,z,rx,ry], ...]; colf(t, szög, szín, x,y,z) ---
+  function tube(cps, N, S, colf, o = {}) {
+    const n = cps.length, cur = new THREE.CatmullRomCurve3(cps.map(p => new V3(p[0], p[1], p[2])), false, 'centripetal'), ref = new V3(...(o.ref || [1, 0, 0]));
+    const pos = [], col = [], uv = [], idx = [], c = new C(), p = new V3(), tan = new V3(), side = new V3(), up = new V3(), prev = new V3(); let len = 0; const rings = [];
+    const rad = (t, q) => { const f = t * (n - 1), i = Math.min(n - 2, Math.floor(f)), k = f - i, g = j => cps[cl(j, 0, n - 1)][q]; return Math.max(0.004, cr(g(i - 1), g(i), g(i + 1), g(i + 2), k)) };
+    for (let i = 0; i <= N; i++) {
+      const t = i / N; cur.getPoint(t, p); cur.getTangent(t, tan); side.copy(ref).addScaledVector(tan, -ref.dot(tan)).normalize(); up.crossVectors(tan, side).normalize(); if (i) len += p.distanceTo(prev); prev.copy(p);
+      const a = rad(t, 3), b = rad(t, 4), bf = o.belly ? o.belly(t) : 1; rings.push({ p: p.clone(), side: side.clone(), up: up.clone(), tan: tan.clone(), a, b, t });
+      for (let j = 0; j <= S; j++) { const an = j / S * 6.2831853, ca = Math.cos(an), sa = Math.sin(an), yy = b * sa * (sa < 0 ? bf : 1), x = p.x + side.x * a * ca + up.x * yy, y = p.y + side.y * a * ca + up.y * yy, z = p.z + side.z * a * ca + up.z * yy; pos.push(x, y, z); colf(t, an, c, x, y, z); col.push(c.r, c.g, c.b); uv.push(j / S * (o.ur || 6), len * (o.vr || 1.1)) }
+    }
+    for (let i = 0; i < N; i++)for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, b = a + 1, d = a + S + 1, e = d + 1; idx.push(a, b, d, b, e, d) }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const nr = g.attributes.normal; for (let i = 0; i <= N; i++) { const a = i * (S + 1), b = a + S, x = nr.getX(a) + nr.getX(b), y = nr.getY(a) + nr.getY(b), z = nr.getZ(a) + nr.getZ(b), l = Math.hypot(x, y, z) || 1; nr.setXYZ(a, x / l, y / l, z / l); nr.setXYZ(b, x / l, y / l, z / l) }
+    g.userData = { rings }; return g
+  }
+  function cone(par, r, h, mat, x, y, z, sides = 5) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, sides), mat); m.position.set(x, y, z); par.add(m); return m }
+  const up0 = new V3(0, 1, 0);
+  const aim = (m, dir) => { m.quaternion.setFromUnitVectors(up0, dir.clone().normalize()); return m };
+
+  function build(o) {
+    seedN = o.seed || 11; const T = textures(), g = new THREE.Group(), P = o.pal, K = {}; for (const k in P) K[k] = lin(P[k]);
+    const M = { skin: new THREE.MeshLambertMaterial({ vertexColors: true, map: T.scale }), smooth: new THREE.MeshLambertMaterial({ vertexColors: true }), bone: new THREE.MeshLambertMaterial({ color: K.bone }), boneD: new THREE.MeshLambertMaterial({ color: K.claw }), mem: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), eye: new THREE.MeshBasicMaterial({ color: new C(P.eye) }), dark: new THREE.MeshLambertMaterial({ color: K.CD }), mouth: new THREE.MeshLambertMaterial({ color: lin(P.mouth || 0x5a0e10) }), spk: new THREE.MeshLambertMaterial({ color: K.CD.clone().lerp(K.bone, 0.22) }), glow: new THREE.MeshBasicMaterial({ color: new C(P.glow || 0xff7a10) }), black: new THREE.MeshBasicMaterial({ color: 0x100806 }) }; M.skinB = new THREE.MeshLambertMaterial({ color: K.C2 });
+    const tmp = new C(), bulk = o.bulk || 1;
+    // testszín: foltos hát, sötét gerinc, világos, lemezes has
+    const skin = (bel0 = -0.3) => (t, an, c, x, y, z) => { const sa = Math.sin(an), n = vn(x * 1.5 + 3, z * 1.5 + y * 1.1), n2 = vn(x * 4.5 + 9, z * 4.5 + y * 3.7); c.copy(K.C1).lerp(K.C2, cl(n * 1.5 - 0.3, 0, 1) * 0.75); c.lerp(K.CD, sm(0.72, 1, sa) * 0.55); c.multiplyScalar(0.86 + n2 * 0.28); const bel = sm(bel0, bel0 - 0.4, sa); if (bel > 0) { tmp.copy(K.CB).multiplyScalar(0.9 + n2 * 0.2); c.lerp(tmp, bel) } };
+    const limbCol = (t, an, c, x, y, z) => { const n = vn(x * 3 + 5, y * 3 + z * 2); c.copy(K.C1).lerp(K.C2, 0.25 + n * 0.5).lerp(K.CD, sm(0.55, 1, t) * 0.6) };
+    // ---- gerinc: farok, törzs, nyak egyetlen sima felület ----
+    const sp = o.spine.map(p => [p[0], p[1], p[2], p[3] * bulk, p[4] * bulk]); const body = new THREE.Mesh(tube(sp, o.rings || 64, 16, skin(), { belly: () => 0.92, ur: 9, vr: 1.25 }), M.skin); g.add(body); const rings = body.geometry.userData.rings;
+    // izzó repedések (Ignivor): a test felfújt másolata repedés-textúrával
+    if (o.cracks) { const gg = body.geometry.clone(), ps = gg.attributes.position, nr = gg.attributes.normal, uvA = gg.attributes.uv, n = ps.count, ca = new Float32Array(n * 4); for (let i = 0; i < n; i++) { ps.setXYZ(i, ps.getX(i) + nr.getX(i) * 0.02, ps.getY(i) + nr.getY(i) * 0.02, ps.getZ(i) + nr.getZ(i) * 0.02); const a = (0.35 + 0.65 * sm(0.2, -0.5, nr.getY(i))) * o.cracks * (0.55 + 0.45 * vn(ps.getX(i) * 0.9, ps.getZ(i) * 0.9)); ca[i * 4] = 1; ca[i * 4 + 1] = 1; ca[i * 4 + 2] = 1; ca[i * 4 + 3] = a; uvA.setXY(i, uvA.getX(i) * 0.33, uvA.getY(i) * 0.3) } gg.setAttribute('color', new THREE.BufferAttribute(ca, 4)); const m = new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ map: T.crack, vertexColors: true, transparent: true, depthWrite: false })); m.userData.noShadow = true; g.add(m) }
+    // ---- hátsó tüskék vagy páncéllemezek a gerinc mentén ----
+    { const i0 = Math.round(rings.length * (o.spikeFrom || 0.12)), i1 = rings.length - 2, step = o.plates ? 2 : 2; for (let i = i0; i < i1; i += step) { const r = rings[i], k = (i - i0) / (i1 - i0), sz = (0.16 + 0.34 * Math.sin(Math.PI * Math.pow(k, 0.8))) * (o.spikeSize || 1) * bulk; const top = r.p.clone().addScaledVector(r.up, r.b * 0.96); const dir = r.up.clone().addScaledVector(r.tan, -0.45);
+        if (o.plates) { for (const s of [-1, 1]) { const m = cone(g, sz * 0.62, sz * 1.5, M.dark, 0, 0, 0, 4); m.position.copy(top).addScaledVector(r.side, s * r.a * 0.42).addScaledVector(r.up, -r.b * 0.1); aim(m, dir.clone().addScaledVector(r.side, s * 0.55)); m.scale.set(1.5, 1, 0.55) } }
+        else { const m = cone(g, sz * 0.34, sz * 1.55, M.spk, 0, 0, 0, 5); m.position.copy(top).addScaledVector(dir.clone().normalize(), sz * 0.7); aim(m, dir) } } }
+    // ---- farokvég ----
+    { const r = rings[1], tip = rings[0].p, back = r.tan.clone().multiplyScalar(-1); if (o.tail === 'spade') { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.5 * bulk, 0), M.dark); m.position.copy(tip).addScaledVector(back, 0.35); m.scale.set(1.25, 0.28, 1.7); m.quaternion.setFromUnitVectors(new V3(0, 0, -1), back); g.add(m) }
+      else if (o.tail === 'barb') { for (const s of [-1, 1]) { const m = cone(g, 0.12, 1.1, M.bone, 0, 0, 0, 5); m.position.copy(tip).addScaledVector(back, 0.3); aim(m, back.clone().addScaledVector(r.side, s * 0.7)) } const m = cone(g, 0.14, 1.3, M.bone, 0, 0, 0, 5); m.position.copy(tip).addScaledVector(back, 0.5); aim(m, back) }
+      else if (o.tail === 'club') { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55 * bulk, 1), M.dark); m.position.copy(tip).addScaledVector(back, 0.2); m.scale.set(1, 0.8, 1.3); g.add(m); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, d = new V3(Math.cos(a), Math.sin(a) * 0.8, -0.5 + (i % 3) * 0.4); const c2 = cone(g, 0.1, 0.6, M.bone, 0, 0, 0, 4); c2.position.copy(m.position).addScaledVector(d.clone().normalize(), 0.6 * bulk); aim(c2, d) } } }
+    // ---- lábak ----
+    const leg = (cps, claws, cs = 1) => { g.add(new THREE.Mesh(tube(cps, 22, 9, limbCol, { ur: 4, vr: 1.6 }), M.skin)); const e = cps[cps.length - 1], d = cps[cps.length - 2]; const f = new V3(e[0] - d[0], 0, e[2] - d[2]).normalize(); for (let i = 0; i < claws; i++) { const a = (i - (claws - 1) / 2) * 0.42, dir = new V3(f.x * Math.cos(a) - f.z * Math.sin(a), -0.28, f.z * Math.cos(a) + f.x * Math.sin(a)); const c2 = cone(g, 0.075 * cs, 0.44 * cs, M.boneD, 0, 0, 0, 5); c2.position.set(e[0], 0.13 * cs, e[2]).addScaledVector(dir.clone().normalize(), 0.2 * cs); aim(c2, dir) } };
+    for (const s of [-1, 1]) { for (const L of o.legs) leg(L.map(p => [p[0] * s, p[1], p[2], p[3] * bulk, p[3] * bulk]), 3, L.cs || 1) }
+    // ---- fej ----
+    const head = new THREE.Group(), hr = rings[rings.length - 1], HS = o.headScale || 1; head.position.copy(hr.p); head.rotation.x = o.headTilt === undefined ? 0.28 : o.headTilt; head.scale.setScalar(HS); g.add(head);
+    const sn = o.snout || 1; const hcol = skin(-0.45);
+    head.add(new THREE.Mesh(tube([[0, 0.02, -0.5, 0.2, 0.2], [0, 0.1, -0.15, 0.44, 0.4], [0, 0.12, 0.3, 0.46, 0.38], [0, 0.02, 0.75 * sn, 0.31, 0.24], [0, -0.04, 1.2 * sn, 0.25, 0.17], [0, -0.08, 1.48 * sn, 0.1, 0.07]], 20, 12, hcol, { belly: () => 0.35, ur: 4, vr: 2 }), M.skin));
+    const jaw = new THREE.Group(); jaw.position.set(0, -0.1, -0.1); jaw.rotation.x = o.jawOpen === undefined ? 0.26 : o.jawOpen; head.add(jaw);
+    jaw.add(new THREE.Mesh(tube([[0, -0.02, -0.2, 0.2, 0.12], [0, -0.06, 0.2, 0.38, 0.15], [0, -0.05, 0.8 * sn, 0.27, 0.11], [0, -0.03, 1.36 * sn, 0.09, 0.05]], 14, 10, (t, an, c) => { c.copy(Math.sin(an) > 0.2 ? lin(P.mouth || 0x5a0e10) : K.CB) }, { ur: 3, vr: 2 }), M.smooth));
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 6; i++) { const z = (0.42 + i * 0.16) * sn, x = s * (0.3 - i * 0.03), tt = cone(head, 0.04, i === 4 ? 0.26 : 0.16, M.bone, x, -0.12, z, 4); tt.rotation.x = Math.PI; if (i < 5) { const t2 = cone(jaw, 0.035, 0.14, M.bone, x * 0.9, 0.08, z - 0.08, 4) } }
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 6), M.eye); e.position.set(s * 0.39, 0.2, 0.4); head.add(e); const pu = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), M.black); pu.position.set(s * 0.465, 0.2, 0.44); pu.scale.set(0.5, 1.7, 1); head.add(pu);
+      const br = new THREE.Mesh(tube([[s * 0.2, 0.3, -0.05, 0.1, 0.09], [s * 0.4, 0.36, 0.3, 0.14, 0.1], [s * 0.3, 0.24, 0.72, 0.06, 0.05]], 8, 7, (t, an, c) => c.copy(K.CD), { ur: 1 }), M.smooth); head.add(br);
+      const no = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), M.black); no.position.set(s * 0.1, 0.07, 1.36 * sn); head.add(no);
+      for (const H of o.horns) { const cps = H.map(p => [p[0] * s, p[1], p[2], p[3], p[3]]); const hm = new THREE.Mesh(tube(cps, 14, 8, (t, an, c) => { c.copy(K.bone).lerp(K.claw, sm(0.35, 1, t)).multiplyScalar(0.85 + 0.15 * Math.cos(t * 40)) }, { ur: 1 }), M.smooth); head.add(hm) } }
+    if (o.chin) for (let i = 0; i < 3; i++) { const c2 = cone(jaw, 0.05, 0.3, M.bone, 0, -0.16, 0.25 + i * 0.3, 4); c2.rotation.x = Math.PI - 0.5 }
+    if (o.mouthGlow) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), M.glow); m.position.set(0, -0.12, 0.35); m.scale.set(1.2, 0.5, 2.6); head.add(m) }
+    // ---- szárnyak: csontos kar és ujjak, köztük csipkézett szélű hártya; a csoport forgáspontja a váll (szárnycsapás) ----
+    const wings = [];
+    if (o.wing) for (const s of [-1, 1]) {
+      const W = o.wing, v = a => new V3(a[0] * s, a[1], a[2]), S0 = v(W.S), wg = new THREE.Group(); wg.position.copy(S0); g.add(wg); wings.push([wg, s]);
+      const Sh = new V3(), E = v(W.E).sub(S0), Wr = v(W.W).sub(S0), B = v(W.B).sub(S0), tips = W.T.map(a => v(a).sub(S0));
+      const bone = (a, b, r0, r1) => { const d = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, d.length(), 7), M.skinB); m.position.copy(a).add(b).multiplyScalar(0.5); aim(m, d); wg.add(m); const j = new THREE.Mesh(new THREE.SphereGeometry(r0 * 1.15, 7, 6), M.skinB); j.position.copy(a); wg.add(j) };
+      bone(Sh, E, 0.2 * bulk, 0.15 * bulk); bone(E, Wr, 0.15 * bulk, 0.1 * bulk); for (const t of tips) bone(Wr, t, 0.085, 0.025); const th = cone(wg, 0.07, 0.5, M.boneD, 0, 0, 0, 5); th.position.copy(Wr).add(new V3(0, 0.2, 0.25)); aim(th, new V3(s * 0.2, 0.6, 1));
+      const pos = [], col = [], rays = tips.concat([B]), U = 7, Vn = 6, sc = W.scallop || 0.2, cA = K.M1, cB = K.M2;
+      const pt = (k, u, vv) => { const a = Wr.clone().lerp(rays[k], u), b = Wr.clone().lerp(rays[k + 1], u), p = a.lerp(b, vv); return Wr.clone().lerp(p, 1 - sc * u * u * Math.sin(Math.PI * vv)) };
+      const push = (p, u, vv) => { pos.push(p.x, p.y, p.z); tmp.copy(cA).lerp(cB, cl(u * 0.9 + 0.25 * Math.sin(Math.PI * vv), 0, 1)).multiplyScalar(0.8 + 0.2 * Math.abs(Math.cos(Math.PI * vv))); col.push(tmp.r, tmp.g, tmp.b) };
+      for (let k = 0; k < rays.length - 1; k++)for (let a = 0; a < U; a++)for (let b = 0; b < Vn; b++) { const u0 = a / U, u1 = (a + 1) / U, v0 = b / Vn, v1 = (b + 1) / Vn, p00 = pt(k, u0, v0), p10 = pt(k, u1, v0), p01 = pt(k, u0, v1), p11 = pt(k, u1, v1); push(p00, u0, v0); push(p10, u1, v0); push(p01, u0, v1); push(p10, u1, v0); push(p11, u1, v1); push(p01, u0, v1) }
+      for (const tri of [[Sh, E, B], [E, Wr, B]]) for (const p of tri) push(p, 0.15, 0.5);
+      const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); mg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); mg.computeVertexNormals(); wg.add(new THREE.Mesh(mg, M.mem))
+    }
+    // ---- parázs a test körül ----
+    if (o.embers) for (let i = 0; i < o.embers; i++) { const r = rings[Math.floor(R() * (rings.length - 14)) + 8], e = new THREE.Mesh(new THREE.OctahedronGeometry(0.07 + R() * 0.07, 0), M.glow); e.position.copy(r.p).add(new V3((R() - 0.5) * 2.4, r.b + 0.3 + R() * 1.2, (R() - 0.5) * 1.2)); e.userData.noShadow = true; g.add(e) }
+    g.traverse(m => { if (m.isMesh) { m.castShadow = !m.userData.noShadow; m.receiveShadow = false } });
+    g.scale.setScalar(o.scale || 1); g.userData = { body, head, jaw };
+    // a játékban az azonos anyagú részeket összevonjuk (különben egy sárkány ~150 rajzolási hívás); a fej, az állkapocs és a szárnyak külön maradnak, mert mozognak
+    if (typeof mergeStatic === 'function' && o.merge !== false) { const keep = [head, jaw].concat(wings.map(w => w[0])); for (const k of keep) k.userData.keep = 1; const map = mergeStatic(g); if (map.has(body)) g.userData.body = map.get(body); for (const k of keep) mergeStatic(k) }
+    // életjel: lassú szárnymozgás (mozgás közben csapkodás), fejbillegés, lélegző állkapocs; a szörny-ciklus hívja képkockánként
+    const ph = Math.random() * 6.283, hx = head.rotation.x, jx = jaw.rotation.x;
+    g.userData.anim = (t, mv) => { const w = Math.sin(t * (mv ? 5.2 : 1.4) + ph) * (mv ? 0.2 : 0.06); for (const [wg, s] of wings) wg.rotation.z = s * w; head.rotation.y = Math.sin(t * 0.6 + ph) * 0.14; head.rotation.x = hx + Math.sin(t * 1.1 + ph) * 0.04; jaw.rotation.x = jx + (Math.sin(t * 0.9 + ph * 2) * 0.5 + 0.5) * 0.1 };
+    return g
+  }
+
+  // ---- színek ----
+  const PAL = {
+    voros: { C1: 0xa82416, C2: 0x6a100c, CD: 0x3a0a08, CB: 0xe0aa5a, bone: 0xeadfc4, claw: 0x2e2620, M1: 0x7a1810, M2: 0xc84a26, eye: 0xffd23a, mouth: 0x5a0e10 },
+    hamu: { C1: 0x6a625c, C2: 0x403a38, CD: 0x1e1b1b, CB: 0xa0785a, bone: 0xd8cdb8, claw: 0x221e1c, M1: 0x4a2018, M2: 0x9a3a1e, eye: 0xff8a20, mouth: 0x6a1a10, glow: 0xff7a10 },
+    ignivor: { C1: 0x34302f, C2: 0x1c1a1a, CD: 0x0c0b0b, CB: 0x4a2a1e, bone: 0xc8b8a0, claw: 0x161312, M1: 0x2a1410, M2: 0x8a2a12, eye: 0xffb020, mouth: 0xc83a10, glow: 0xff8a18 }
+  };
+  // ---- előbeállítások ----
+  const PRE = {
+    // A: klasszikus nyugati sárkány, négy láb, hosszú S-nyak, hátrahajló szarvak, ásó alakú farokvég
+    A: { spine: [[0.9, 0.75, -6.6, 0.05, 0.05], [1.0, 0.6, -5.4, 0.16, 0.15], [0.6, 0.7, -4.2, 0.3, 0.28], [0.15, 1.1, -3.0, 0.5, 0.48], [0, 1.65, -1.8, 0.82, 0.8], [0, 1.9, -0.5, 1.0, 0.98], [0, 2.0, 0.8, 0.95, 0.95], [0, 2.55, 1.75, 0.6, 0.62], [0, 3.3, 2.15, 0.42, 0.44], [0, 4.0, 2.55, 0.36, 0.36], [0, 4.35, 3.15, 0.32, 0.3]],
+      legs: [[[0.75, 1.75, -1.6, 0.56], [1.12, 1.05, -1.05, 0.4], [1.05, 0.55, -1.75, 0.2], [1.05, 0.14, -1.45, 0.2], [1.05, 0.1, -0.95, 0.1]], [[0.7, 1.95, 0.85, 0.46], [1.02, 1.2, 0.6, 0.31], [0.98, 0.5, 0.95, 0.19], [0.98, 0.13, 1.2, 0.18], [0.98, 0.1, 1.6, 0.09]]],
+      horns: [[[0.24, 0.3, -0.25, 0.11], [0.36, 0.62, -0.8, 0.09], [0.42, 0.98, -1.35, 0.055], [0.4, 1.38, -1.7, 0.012]], [[0.4, 0.02, -0.2, 0.06], [0.58, 0.06, -0.55, 0.04], [0.66, 0.16, -0.85, 0.01]]],
+      wing: { S: [0.55, 2.55, 0.55], E: [1.9, 4.2, 0.0], W: [3.1, 3.9, 1.0], B: [0.5, 2.0, -1.9], T: [[6.0, 5.3, 1.3], [6.5, 3.5, -0.6], [5.6, 2.2, -2.2], [3.9, 1.6, -3.1]], scallop: 0.2 }, tail: 'spade' },
+    // B: wyvern, két láb, előrenyúló nyak, nagyobb szárny, hosszú, szakállas farok
+    B: { bulk: 0.86, snout: 1.25, headTilt: 0.12, spikeSize: 1.25, spine: [[-1.2, 1.6, -7.6, 0.04, 0.04], [-0.9, 1.25, -6.4, 0.12, 0.12], [-0.3, 1.2, -5.1, 0.24, 0.23], [0.1, 1.45, -3.8, 0.4, 0.4], [0, 1.95, -2.4, 0.72, 0.74], [0, 2.35, -1.0, 0.95, 0.98], [0, 2.55, 0.4, 0.98, 1.0], [0, 2.85, 1.6, 0.66, 0.68], [0, 3.2, 2.7, 0.46, 0.46], [0, 3.3, 3.8, 0.38, 0.36], [0, 3.15, 4.6, 0.33, 0.3]],
+      legs: [[[0.8, 2.2, -0.9, 0.66], [1.3, 1.3, -0.2, 0.46], [1.2, 0.65, -1.0, 0.24], [1.2, 0.16, -0.65, 0.24], [1.2, 0.11, 0.0, 0.11]]],
+      horns: [[[0.2, 0.3, -0.25, 0.1], [0.26, 0.5, -0.95, 0.075], [0.3, 0.6, -1.7, 0.045], [0.34, 0.56, -2.3, 0.01]], [[0.38, 0.1, -0.2, 0.06], [0.5, 0.2, -0.75, 0.04], [0.55, 0.28, -1.2, 0.01]]],
+      wing: { S: [0.7, 3.0, 0.9], E: [2.4, 4.9, 0.6], W: [3.9, 4.3, 2.0], B: [0.5, 2.3, -2.6], T: [[7.6, 6.2, 2.6], [8.2, 4.0, 0.2], [7.0, 2.4, -2.0], [4.8, 1.7, -3.6]], scallop: 0.24 }, tail: 'barb' },
+    // C: ősi vértes sárkány, zömök, páncéllemezes hát, szarvkorona, buzogányfarok
+    C: { bulk: 1.22, headScale: 1.28, plates: true, chin: true, spikeSize: 1.15, headTilt: 0.34, spine: [[0.7, 0.75, -5.8, 0.12, 0.12], [0.85, 0.6, -4.8, 0.2, 0.2], [0.5, 0.7, -3.8, 0.32, 0.3], [0.1, 1.1, -2.8, 0.5, 0.48], [0, 1.6, -1.7, 0.82, 0.78], [0, 1.85, -0.5, 1.0, 0.96], [0, 1.95, 0.8, 0.98, 0.96], [0, 2.45, 1.7, 0.68, 0.7], [0, 3.05, 2.2, 0.5, 0.52], [0, 3.55, 2.65, 0.42, 0.42], [0, 3.8, 3.2, 0.36, 0.34]],
+      legs: [[[0.8, 1.7, -1.5, 0.6], [1.22, 1.0, -1.0, 0.44], [1.15, 0.55, -1.65, 0.23], [1.15, 0.15, -1.35, 0.23], [1.15, 0.11, -0.8, 0.11]], [[0.78, 1.9, 0.85, 0.52], [1.15, 1.15, 0.6, 0.36], [1.1, 0.5, 0.95, 0.22], [1.1, 0.14, 1.2, 0.21], [1.1, 0.11, 1.65, 0.1]]],
+      horns: [[[0.22, 0.32, -0.25, 0.12], [0.34, 0.75, -0.7, 0.1], [0.38, 1.25, -0.95, 0.06], [0.3, 1.7, -0.9, 0.012]], [[0.36, 0.2, -0.3, 0.09], [0.62, 0.42, -0.75, 0.06], [0.78, 0.8, -0.95, 0.012]], [[0.42, 0.0, -0.2, 0.07], [0.7, -0.02, -0.5, 0.045], [0.86, 0.08, -0.8, 0.01]]],
+      wing: { S: [0.6, 2.5, 0.5], E: [2.0, 4.0, -0.1], W: [3.2, 3.6, 0.9], B: [0.55, 1.9, -1.9], T: [[5.6, 4.9, 1.1], [6.0, 3.2, -0.7], [5.2, 2.0, -2.2], [3.7, 1.5, -3.0]], scallop: 0.36 }, tail: 'club' }
+  };
+  const make = (v, pal, extra = {}) => build(Object.assign({}, PRE[v], { pal: PAL[pal] }, extra));
+  // a játék három sárkánya (mind a C, ősi vértes változat)
+  const KIND = { vorossarkany: () => make('C', 'voros', { scale: 1.0, seed: 11 }), hamusarkanyfioka: () => make('C', 'hamu', { scale: 0.5, headScale: 1.5, embers: 6, seed: 23 }), ignivor: () => make('C', 'ignivor', { scale: 1.7, cracks: 1, embers: 16, mouthGlow: true, seed: 37 }) };
+  return { build, make, PAL, PRE, KIND, tube }
+})();
 // ================= v91: a helyi mentés újratöltése, miután minden modul felvette a saját tárgyait
 // A korai applySave(localD) a késői modulok (pl. Hajnalföld) előtt fut, és eldobja a még ismeretlen tárgyakat
 // (táska, bank, felszerelés), megbízást és háziállatot; utána a csonka állapot visszamentődött. Itt már minden
