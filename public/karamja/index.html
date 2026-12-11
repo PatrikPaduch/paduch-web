@@ -3913,7 +3913,7 @@ let route=[],colReplan=0;
 function walkTo(x,z,action){
   route=[];pendingAction=action||null;busy=null;fight=null;
   if(lineClear(px,pz,x,z)){target={x,z}}
-  else{let r=null;if(COLG&&zoneOf(x)===zoneOf(px)&&Math.hypot(x-px,z-pz)<200){r=astarFine(px,pz,x,z);if(r&&!r.reached){const l=r.length?r[r.length-1]:{x:px,z:pz};if(Math.hypot(l.x-x,l.z-z)>2.5)pendingAction=null}if(r&&!r.length){chat('Oda nem vezet út.');target=null;pendingAction=null;return false}}
+  else{let r=null;if(COLG&&zoneOf(x)===zoneOf(px)&&Math.hypot(x-px,z-pz)<200){r=astarFine(px,pz,x,z);if(r&&!r.reached){const l0=r.length?r[r.length-1]:{x:px,z:pz},d0=Math.hypot(l0.x-x,l0.z-z);let wl=false;if(d0>3.5)for(let q=0.5;q<d0&&!wl;q+=0.5){const hc=colHit(l0.x+(x-l0.x)*q/d0,l0.z+(z-l0.z)*q/d0);wl=!!hc&&hc.tag==='varfal'}if(wl){const r2=astarFine(px,pz,x,z,72),l2=r2&&r2.length?r2[r2.length-1]:null;if(r2&&(r2.reached||(l2&&Math.hypot(l2.x-x,l2.z-z)<d0-3)))r=r2}}if(r&&!r.reached){const l=r.length?r[r.length-1]:{x:px,z:pz};if(Math.hypot(l.x-x,l.z-z)>2.5)pendingAction=null}if(r&&!r.length){chat('Oda nem vezet út.');target=null;pendingAction=null;return false}}
     if(!r)r=astar(px,pz,x,z);if(!r){chat('Oda nem vezet út.');target=null;pendingAction=null;return false}target=r.shift();route=r}
   marker.position.set(x,height(x,z)+0.1,z);marker.visible=true;marker.scale.setScalar(1);return true;
 }
@@ -5875,7 +5875,7 @@ function animate(now){
   if(target&&!dead&&stunT<=0){
     const dx=target.x-px,dz=target.z-pz,d=Math.hypot(dx,dz);const sp=(run&&energy>0?9:4.5)*dt;if(run){energy=Math.max(0,energy-dt*Math.max(1.2,4.5-lvlFor(xp.ag)*0.035));if(energy<=0){toggleRun();chat('Kifulladtál, sétálsz tovább.')}}
     if(d<0.15){if(route.length){target=route.shift()}else{target=null;marker.visible=false;if(pendingAction){const a=pendingAction;pendingAction=null;startAction(a)}}}
-    else{const s=Math.min(sp,d);const nx=px+dx/d*s,nz=pz+dz/d*s;
+    else{const s=Math.min(sp,d);let nx=px+dx/d*s,nz=pz+dz/d*s;if(COLG&&colHit(nx,nz)&&!colHit(px,pz)){const ax=Math.abs(dx)/d,az=Math.abs(dz)/d;if(az>=ax){if(!colHit(px,nz))nx=px;else if(ax>0.35&&!colHit(nx,pz))nz=pz}else{if(!colHit(nx,pz))nz=pz;else if(az>0.35&&!colHit(px,nz))nx=px}}
       const hh=height(nx,nz);const wall=(zoneOf(nx)===3&&hh>6)||([7,8,10].includes(zoneOf(nx))&&hh>13)||(zoneOf(nx)===12&&kOnWall(nx-KX,nz));const cb=COLG&&colHit(nx,nz)&&!colHit(px,pz);if(cb){colReplan=(colReplan||0)+1;const fin=route.length?route[route.length-1]:target;const r=colReplan<3?astarFine(px,pz,fin.x,fin.z):null;if(r&&r.length&&!(r.length===1&&!lineClear(px,pz,r[0].x,r[0].z))){target=r.shift();route=r}else{target=null;route=[];marker.visible=false;colReplan=0}}
       else if((hh>0.0&&!wall)||onDock(nx,nz)||floorAt(nx,nz)!==null||(pendingAction&&!wall)){px=nx;pz=nz;facing=Math.atan2(dx,dz);moving=true;colReplan=0}else{target=null;route=[];marker.visible=false;chat(wall?(zoneOf(nx)===12?'Koronavár fala. Kapu mind a négy égtáj felé nyílik.':zoneOf(nx)===7?'Várfal. A kapu a déli oldalon van.':zoneOf(nx)===8?'Sövényfal. Keresd a folyosót.':zoneOf(nx)===10?'A kastély fala. A kapu a déli oldalon.':'Sziklafal. Erre nem jutsz tovább.'):(zoneOf(nx)===11?'Ott csak felhő van, alatta a semmi. Keresd a hidakat.':'Ott víz van, nem gázolsz bele.'))}}
   }
@@ -6232,7 +6232,7 @@ function colFromGroup(g,tag,minH=1.5){g.updateMatrixWorld(true);_ci.copy(g.matri
     _cv.set((_cb.min.x+_cb.max.x)/2,0,(_cb.min.z+_cb.max.z)/2).applyMatrix4(g.matrixWorld);colAdd(_cv.x,_cv.z,w*sc/2,d*sc/2,rot,tag);n++});return n}
 function walkable(x,z){const zn=zoneOf(x),hh=height(x,z);if((hh<0.3&&!onDock(x,z)&&floorAt(x,z)===null)||(zn===3&&hh>6)||([7,8,10].includes(zn)&&hh>13)||(zn===12&&kOnWall(x-KX,z)))return false;return !colHit(x,z)}
 // finom A* egy ablakban (1 egységes cellák); ha a cél nem érhető el, a hozzá legközelebbi elérhető pontig visz
-function astarFine(ax,az,bx,bz){const pad=24,x0=Math.floor(Math.min(ax,bx)-pad),z0=Math.floor(Math.min(az,bz)-pad),W=Math.min(260,Math.ceil(Math.abs(bx-ax)+pad*2)),H=Math.min(260,Math.ceil(Math.abs(bz-az)+pad*2)),N=W*H;
+function astarFine(ax,az,bx,bz,pad=24){const x0=Math.floor(Math.min(ax,bx)-pad),z0=Math.floor(Math.min(az,bz)-pad),W=Math.min(260,Math.ceil(Math.abs(bx-ax)+pad*2)),H=Math.min(260,Math.ceil(Math.abs(bz-az)+pad*2)),N=W*H;
   const ok=new Int8Array(N);const OK=n=>{if(ok[n])return ok[n]>0;const v=walkable(x0+(n%W)+0.5,z0+((n/W)|0)+0.5);ok[n]=v?1:-1;return v};
   const ci=(x,z)=>{const i=Math.floor(x-x0),j=Math.floor(z-z0);return i<0||j<0||i>=W||j>=H?-1:i+j*W};const S=ci(ax,az),T=ci(bx,bz);if(S<0||T<0)return null;ok[S]=1;
   const g=new Float32Array(N).fill(1e9),from=new Int32Array(N).fill(-1),closed=new Uint8Array(N),ti=T%W,tj=(T/W)|0;const hn=[],hf=[];
@@ -6908,9 +6908,9 @@ const HREGT={};
       const [bx,bz]=rot(x,z,0,7,0.6);put(g,bx,bz,0);KL.add(HJX+bx,1.6,bz,0x60ff60,1.2,10);colAdd(HJX+bx,bz,1.1,1.1,0,'ust');HREGT.cauldron=[bx,bz]}}
 
   // ---------- v75c: a Kőkapu-hálózat kőkörei, holdharmatos páfrányok, Bertalan elhagyott tábora ----------
-  {HREGT.gates={hollo:[HREGT.circle[0],HREGT.circle[1],HREGT.circle[2],'Hollótanya']};const stoneCircle=(id,x,z,name)=>{const g=G();for(let i=0;i<9;i++){const a=i/9*6.283;const st=box(g,1.2,4+((i*5)%3),0.8,0x7a7a76,Math.cos(a)*9,2.1,Math.sin(a)*9);st.rotation.y=-a;const r=box(g,0.08,1.4,0.82,0x60c0e0,Math.cos(a)*9.02,2.6,Math.sin(a)*9.02);r.rotation.y=-a}
+  {HREGT.gates={hollo:[HREGT.circle[0],HREGT.circle[1],HREGT.circle[2],'Hollótanya']};const stoneCircle=(id,x,z,name)=>{const g=G(),a0=id==='hamu'?0.1815:0;for(let i=0;i<9;i++){const a=i/9*6.283+a0;const st=box(g,1.2,4+((i*5)%3),0.8,0x7a7a76,Math.cos(a)*9,2.1,Math.sin(a)*9);st.rotation.y=-a;const r=box(g,0.08,1.4,0.82,0x60c0e0,Math.cos(a)*9.02,2.6,Math.sin(a)*9.02);r.rotation.y=-a}
       box(g,2.4,1,1.6,0x6a6a66,0,0.5,0);const gl=new THREE.Mesh(new THREE.OctahedronGeometry(0.5,0),glow(0x80e0ff));gl.position.y=1.8;g.add(gl);put(g,x,z,0);KL.add(HJX+x,2.2,z,0x80e0ff,1.1,14,{on:()=>night>0.2});HPOI.push([x,z,13]);
-      for(let i=0;i<9;i++){const a=i/9*6.283;colAdd(HJX+x+Math.cos(a)*9,z+Math.sin(a)*9,0.6,0.6,0,'kokor')}colAdd(HJX+x,z,1.2,0.8,0,'kokor');HREGT.gates[id]=[x,z,gl,name]};
+      for(let i=0;i<9;i++){const a=i/9*6.283+a0;colAdd(HJX+x+Math.cos(a)*9,z+Math.sin(a)*9,0.6,0.6,0,'kokor')}colAdd(HJX+x,z,1.2,0.8,0,'kokor');HREGT.gates[id]=[x,z,gl,name]};
     stoneCircle('ak',354,-68,'Aranykapu');stoneCircle('mely',116,-1125,'Mélykapu');stoneCircle('gyok',-488,554,'Gyökérváros');stoneCircle('delib',-34,1039,'Délibáb-oázis');stoneCircle('hamu',-115,1450,'Hamuőrség');
     // holdharmatos páfrányok és holdvirágok a világító gombák tisztásán
     {const [gx,gz]=HREGT.glade;const ferns=[],flowers=[];for(let i=0;i<6;i++){const a=i/6*6.283+0.3,x=gx+Math.cos(a)*15,z=gz+Math.sin(a)*15;const g=G();for(let k=0;k<7;k++){const f=new THREE.Mesh(new THREE.PlaneGeometry(0.5,1.8),new THREE.MeshLambertMaterial({color:lin(0x3a7a4a),side:THREE.DoubleSide}));f.position.set(Math.cos(k*0.9)*0.4,0.8,Math.sin(k*0.9)*0.4);f.rotation.set(-0.5,k*0.9,0);g.add(f)}
@@ -7089,11 +7089,7 @@ const HREGT={};
     HPOI.push([TX,TZ,48],[TX,TZ-58,12]);HSIR.camp=[TX-20,TZ-60]}
   // ---------- SÁRKÁNYGERINC: Hamuőrség erődje, sárkánycsontok, fészek tojásokkal a sziklaormon ----------
   {const [cx,cz]=HP.hamu;HREGT.hamu=[cx,cz];const R2=20;
-    {const g=G();for(const [a,b,w,d] of[[0,-R2,2*R2,2.4],[0,R2,2*R2,2.4],[-R2,0,2.4,2*R2],[R2,0,2.4,2*R2]]){const isGate=b===R2;if(isGate){for(const s of[-1,1])box(g,R2-3,7,2.4,0x5a5654,s*(R2+3)/2,3.5,b)}else box(g,w,7,d,0x5a5654,a,3.5,b);
-        const n=Math.round((w>d?w:d)/2.2);for(let i=0;i<n;i++){const t=-((w>d?w:d)/2)+1.1+i*2.2;if(i%2)continue;if(w>d)box(g,1.2,1.1,2.6,0x4a4644,a+t,7.5,b);else box(g,2.6,1.1,1.2,0x4a4644,a,7.5,b+t)}}
-      for(const [sx,sz] of[[-1,-1],[1,-1],[1,1],[-1,1]]){cyl(g,3.4,3.8,11,0x4e4a48,sx*R2,5.5,sz*R2,10);for(let i=0;i<10;i++){if(i%2)continue;const a=i/10*6.283;box(g,1.1,1.1,1.1,0x3e3a38,sx*R2+Math.cos(a)*3.2,11.5,sz*R2+Math.sin(a)*3.2)}cone(g,3.8,3.5,0x6a2a1e,sx*R2,13.6,sz*R2,10)}
-      box(g,6,7.6,0.6,0x2a1e14,0,3.8,R2+0.2);box(g,8,1.6,3,0x4a4644,0,8,R2);for(const s of[-1,1]){const b2=new THREE.Mesh(new THREE.PlaneGeometry(2.4,5),new THREE.MeshLambertMaterial({color:lin(0xa82a1a),side:THREE.DoubleSide}));b2.position.set(s*5.5,5.6,R2+1.3);g.add(b2)}
-      const bal=G();box(bal,0.5,0.5,4,0x5a3a20,0,0,0);box(bal,4,0.2,0.3,0x5a3a20,0,0.2,1.2);box(bal,0.3,1.4,0.3,0x5a3a20,0,-0.7,0);bal.position.set(R2-5,8.8,-R2);bal.rotation.set(-0.2,0.6,0);g.add(bal);put(g,cx,cz,0);HREGT.fort=[cx,cz,R2]}
+    HREGT.fort=[cx,cz,R2]; // maga a vár a v94 modulban épül (a script végén, mert a szobrokhoz az SK3 kell)
     for(const [x,z] of[[-9,-9],[8,-10],[-10,7]])H(cx+x,cz+z,face(cx+x,cz+z,cx,cz+12),'varrock',{bars:true});campfire(HJX+cx+6,cz+8,true);
     {const [x,z]=U(0.93,0.22);const g=G();const sk=G();box(sk,5,4,8,0xe8e0cc,0,2,0);for(const s of[-1,1]){const h=new THREE.Mesh(new THREE.ConeGeometry(0.7,6,6),S(0xe0d8c4));h.position.set(s*2,5,-2);h.rotation.set(-0.8,0,s*0.3);sk.add(h);box(sk,1.2,1.2,0.3,0x8a2a10,s*1.4,2.6,4.1)}for(let i=0;i<6;i++){const t=new THREE.Mesh(new THREE.ConeGeometry(0.25,1.2,4),S(0xf0ead8));t.position.set(-2+i*0.8,0.6,4.2);t.rotation.x=Math.PI;sk.add(t)}g.add(sk);
       for(let i=0;i<14;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(5-Math.abs(i-7)*0.3,0.35,5,12,Math.PI),S(0xe8e0cc));r.rotation.y=Math.PI/2;r.position.set(0,0,-6-i*1.6);r.rotation.z=0.15*(i%3-1);g.add(r)}put(g,x,z,2.2,-0.8);HREGT.dragonbones=[x,z]}
@@ -7122,10 +7118,7 @@ const HREGT={};
     // griffmadár-szirt az erődtől keletre, és a leszállóhely a kráterperemen
     {const x=fx+40,z=fz-8;const g=G();const r=new THREE.Mesh(new THREE.CylinderGeometry(2.4,3.6,9,7),S(0x5a5048));r.position.y=4.5;g.add(r);const n=new THREE.Mesh(new THREE.TorusGeometry(1.8,0.5,6,12),S(0x6a5030));n.rotation.x=Math.PI/2;n.position.y=9.2;g.add(n);for(let i=0;i<10;i++)box(g,0.2,0.2,1.2,0x7a6040,Math.cos(i)*1.6,1.6+i*0.75,Math.sin(i)*1.6).rotation.y=i;put(g,x,z,0);colAdd(HJX+x,z,3,3,0,'griffszirt');HSG.griff=[x,z];HSG.griffY=g.position.y+9.4;HPOI.push([x,z,8])}
     HSG.rim=[vx,vz+50];
-    // Hamuőrség díszei: sárkánykoponya a kapu fölött, vörös lobogók, tűz a tornyokon
-    {const [cx,cz,R2]=HREGT.fort;const g=G();const sk=G();sk.position.set(0,9.8,R2+1.4);sk.scale.setScalar(1.35);g.add(sk);box(sk,2.4,1.5,2.2,0xe8e0cc,0,0,-0.4);box(sk,1.5,0.9,2.6,0xe0d8c4,0,-0.25,1.9);box(sk,1.0,0.25,0.3,0x2a2420,0,0.1,3.2);const jw=box(sk,1.3,0.32,2.6,0xd8d0bc,0,-1.0,1.7);jw.rotation.x=0.22;for(let k=0;k<5;k++)for(const s of[-1,1]){const t=cone(sk,0.09,0.4,0xf4f0e4,s*0.6,-0.8,0.9+k*0.5,4);t.rotation.x=Math.PI}for(const s of[-1,1]){const h=cone(sk,0.32,2.8,0xd8d0bc,s*0.9,1.2,-1.9,6);h.rotation.set(-0.95,0,s*0.3);const h2=cone(sk,0.18,1.2,0xd8d0bc,s*1.3,0.3,-1.2,5);h2.rotation.set(-1.25,0,s*0.9);box(sk,0.5,0.35,0.6,0x1a1410,s*0.62,0.35,0.75);const e=box(sk,0.28,0.2,0.1,0xff6a10,s*0.62,0.35,1.06);e.material=glow(0xff6a10);const br=box(sk,0.6,0.25,0.9,0xe8e0cc,s*0.62,0.62,0.6);br.rotation.z=s*0.3}
-      for(const s of[-1,1]){const b=new THREE.Mesh(new THREE.PlaneGeometry(1.8,4.6),new THREE.MeshLambertMaterial({color:lin(0x8a1a12),side:THREE.DoubleSide}));b.position.set(s*6,4.6,R2+1.25);g.add(b);const sy=new THREE.Mesh(new THREE.CircleGeometry(0.5,3),glow(0xffb030));sy.position.set(s*6,5.2,R2+1.27);g.add(sy)}
-      for(const [sx,sz] of[[-1,-1],[1,-1],[1,1],[-1,1]]){const f=cone(g,0.9,1.8,0xff7a20,sx*R2,12.2,sz*R2,6);f.material=mats.fire}put(g,cx,cz,0)}
+    // (v94: a kapu fölötti koponya, a lobogók és a tüzek az új várral együtt a v94 modulban épülnek)
   }
 })();
 
@@ -7882,7 +7875,7 @@ const HRLIFE=(()=>{const R=Math.random,pick=a=>a[(R()*a.length)|0];
   // Hamuőrség: sárkányvadász őrök a falon és a kapuban, Sárkányőr Bors
   const hunter=()=>({skin:P([0xd8a880,0xc89070]),hair:P([0x1a1a1a,0x5a3a1a,0x8a8a8a]),shirt:P([0x6a1a1a,0x2a2a2a]),sleeves:0x5a5a62,pants:0x2a2a2a,boots:0x111111,item:'helm',beard:R()<0.5});
   town(HREGT.hamu,22,4,['Sárkányvadász','Hamuőr','Fegyverkovács','Felcser'],['Ignivor néha a csúcson üldögél. Ilyenkor senki sem jár ki.','A hamueső után minden fekete.','A sárkánycsontokból jó íj lesz, ha van türelmed.'],hunter);
-  {const [cx,cz,R2]=HREGT.fort;const o=npc(HJX+cx+3,cz+R2+3,'Sárkányőr Bors',['Bors vagyok, a Hamuőrség parancsnoka.','Ha egyszer szilánkot hozol, az Ősi Kohó felizzik.'],{skin:0xc89070,hair:0x8a8a8a,shirt:0x6a1a1a,sleeves:0x5a5a62,pants:0x2a2a2a,boots:0x111111,beard:true,item:'helm'});o.mesh.scale.setScalar(1.08)
+  {const [cx,cz,R2]=HREGT.fort;const o=npc(HJX+cx+3,cz+R2+9.5,'Sárkányőr Bors',['Bors vagyok, a Hamuőrség parancsnoka.','Ha egyszer szilánkot hozol, az Ősi Kohó felizzik.'],{skin:0xc89070,hair:0x8a8a8a,shirt:0x6a1a1a,sleeves:0x5a5a62,pants:0x2a2a2a,boots:0x111111,beard:true,item:'helm'});o.mesh.scale.setScalar(1.08)
     for(let i=0;i<2;i++){const g=npc(HJX+cx,cz-R2,'Falőr',['Tiszta az ég. Egyelőre.'],hunter());g.noTurn=true;g.wall={t:i*2,R2,cx,cz};spin.push(g)}}
   // pálmák az oázis tava körül (a fák a világ rnd()-jét használják: elmentjük és visszaállítjuk)
   {const sv=seed;const [cx,cz]=HREGT.delib;for(let i=0;i<9;i++){const a=i/9*6.283+0.15;palmTree(HJX+cx+Math.cos(a)*18.5,cz+Math.sin(a)*18.5)}seed=sv}
@@ -10356,7 +10349,7 @@ function biome(x,z,h){const t=hjT(z);if(t<0||t>1)return null;const W=hjRegW(t,x)
     case 6:{if(hjVolc(x,z)<170)return 'vulkan';return t<0.915?'hamu':'voros'}}
   return null}
 function cells(c){if(c.bio)return c.bio;const B=new Array(CN*CN),RD=new Float32Array(CN*CN);
-  for(let j=0;j<CN;j++)for(let i=0;i<CN;i++){const x=c.x0+i*CS+CS/2,z=c.z0+j*CS+CS/2,k=j*CN+i;RD[k]=hjRoadDist(x,z);B[k]=(hjInCave(x,z)||hTown(x,z)||inSet(x,z))?null:biome(x,z,hjHeight(x,z))}
+  for(let j=0;j<CN;j++)for(let i=0;i<CN;i++){const x=c.x0+i*CS+CS/2,z=c.z0+j*CS+CS/2,k=j*CN+i;RD[k]=hjRoadDist(x,z);B[k]=(hjInCave(x,z)||hTown(x,z)||inSet(x,z)||Math.max(Math.abs(x-HP.hamu[0]),Math.abs(z-HP.hamu[1]))<26||Math.hypot(x-HP.hamu[0],z-HP.hamu[1]-32)<15||(Math.abs(x-HP.hamu[0])<11&&z-HP.hamu[1]>20&&z-HP.hamu[1]<66)||Math.hypot(x-HP.hamu[0]+23,z-HP.hamu[1]+23)<13)?null:biome(x,z,hjHeight(x,z))}
   return c.bio={B,RD}}
 function inst(parent,geo,mat,list,yo,o={}){if(!list||!list.length)return null;const im=new THREE.InstancedMesh(geo,mat,list.length);
   list.forEach(([x,z,h,s,r,r2,col],i)=>{_d.position.set(HJX+x,h+yo*s,z);_d.rotation.set(o.full?r2:(o.tilt?r2*o.tilt:0),r,o.full?r2*0.7:0);_d.scale.set(s,s*(o.sy||1),s);_d.updateMatrix();im.setMatrixAt(i,_d.matrix);
@@ -10650,6 +10643,157 @@ window.SK3 = (function () {
   const KIND = { vorossarkany: () => make('C', 'voros', { scale: 1.0, seed: 11 }), hamusarkanyfioka: () => make('C', 'hamu', { scale: 0.5, headScale: 1.5, embers: 6, seed: 23 }), ignivor: () => make('C', 'ignivor', { scale: 1.7, cracks: 1, embers: 16, mouthGlow: true, seed: 37 }) };
   return { build, make, PAL, PRE, KIND, tube }
 })();
+// ================= v94: Hamuőrség vára (vulkáni fellegvár): textúrázott bazaltfalak pártázattal és támpillérekkel, süveges saroktornyok lávaerekkel,
+// csúcsíves kaputorony két bástyával, sárkánykoponya és két kő sárkányszobor (SK3) a kapu előtt, öregtorony jelzőtűzzel az ÉNy-i sarkon.
+// Ugyanaz az alaprajz, mint a régi váré (40x40, kapu délre, gyilokjáró 7.6 magasan: a falőrök ott járnak körbe). A részek KÜLÖN csoportok,
+// hogy a kamera-takarás csak azt halványítsa, ami útban van. A falak, tornyok, szobrok ütközők ('varfal'): a várba a kapun át lehet bejutni.
+// Nem fogyaszt a játék rnd()/kr() sorozatából (saját Rn). A próba-változatok (A, B) a bestiarium/var3.js-ben maradtak.
+const VR3 = (() => {
+  const T = THREE, PI = Math.PI, R = 20, HW = 7.6, UU = 4;
+  const hex = c => '#' + (c & 0xffffff).toString(16).padStart(6, '0');
+  const shade = (c, k) => { const f = v => Math.min(255, Math.max(0, Math.round(v * k))); return f(c >> 16 & 255) << 16 | f(c >> 8 & 255) << 8 | f(c & 255) };
+  const mix = (a, b, t) => { const f = s => Math.round((a >> s & 255) * (1 - t) + (b >> s & 255) * t); return f(16) << 16 | f(8) << 8 | f(0) };
+  const lin = c => new T.Color(c).convertSRGBToLinear();
+  let sd = 1; const Rn = () => { sd = sd + 0x6D2B79F5 | 0; let t = Math.imul(sd ^ sd >>> 15, 1 | sd); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 };
+  const cv = (s, draw, h) => { const c = document.createElement('canvas'); c.width = s; c.height = h || s; draw(c.getContext('2d'), s, h || s); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t };
+  // ---- textúrák ----
+  const ashlar = (c, o = {}) => cv(256, (x, s) => { const rows = o.rows || 5, rh = s / rows, va = o.vary || 0.26; x.fillStyle = hex(shade(c, o.mortar || 0.48)); x.fillRect(0, 0, s, s);
+    for (let r = 0; r < rows; r++) { const n = 3 + (Rn() * 2 | 0), ws = []; let sum = 0; for (let i = 0; i < n; i++) { const w = 0.7 + Rn() * 0.7; ws.push(w); sum += w } let p = Rn() * s; const y = r * rh;
+      for (let i = 0; i < n; i++) { const w = ws[i] / sum * s, col = shade(mix(c, o.tint || c, Rn() * 0.6), 1 - va / 2 + Rn() * va), chip = Rn() < 0.18;
+        for (const q of [p % s, p % s - s]) { x.fillStyle = hex(col); x.fillRect(q + 1.5, y + 1.5, w - 3, rh - 3); x.fillStyle = 'rgba(255,255,255,0.11)'; x.fillRect(q + 1.5, y + 1.5, w - 3, 2.5); x.fillRect(q + 1.5, y + 1.5, 2, rh - 3); x.fillStyle = 'rgba(0,0,0,0.28)'; x.fillRect(q + 1.5, y + rh - 4.5, w - 3, 3); x.fillRect(q + w - 4, y + 1.5, 2.5, rh - 3);
+          if (chip) { x.fillStyle = 'rgba(0,0,0,0.22)'; x.beginPath(); x.moveTo(q + w * 0.3, y + 2); x.lineTo(q + w * 0.45, y + rh * 0.5); x.lineTo(q + w * 0.38, y + rh - 3); x.lineWidth = 1.2; x.strokeStyle = 'rgba(0,0,0,0.35)'; x.stroke() } }
+        p += w } }
+    for (let i = 0; i < 1400; i++) { x.fillStyle = Rn() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.07)'; x.fillRect(Rn() * s, Rn() * s, 1 + Rn() * 2, 1 + Rn() * 2) }
+    if (o.soot) for (let i = 0; i < 14; i++) { const g = x.createLinearGradient(0, 0, 0, s); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,' + (0.05 + Rn() * 0.09) * o.soot + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(Rn() * s, 0, 4 + Rn() * 14, s) }
+    if (o.glow) for (let i = 0; i < 7; i++) { x.strokeStyle = 'rgba(255,120,30,' + (0.35 + Rn() * 0.3) + ')'; x.lineWidth = 1.4; x.beginPath(); let px = Rn() * s, py = Rn() * s; x.moveTo(px, py); for (let k = 0; k < 4; k++) { px += (Rn() - 0.5) * 50; py += 14 + Rn() * 22; x.lineTo(px, py) } x.stroke() } });
+  const tiles = (c, o = {}) => cv(128, (x, s) => { x.fillStyle = hex(shade(c, 0.5)); x.fillRect(0, 0, s, s); const n = 6, w = s / n, rh = 16; for (let j = -1; j < s / rh + 1; j++)for (let i = -1; i < n + 1; i++) { const X = i * w + (j % 2 ? w / 2 : 0), Y = j * rh, g = x.createLinearGradient(0, Y, 0, Y + rh); const k = 0.8 + Rn() * 0.4; g.addColorStop(0, hex(shade(c, 0.7 * k))); g.addColorStop(0.75, hex(shade(c, 1.15 * k))); g.addColorStop(1, hex(shade(c, 0.6 * k))); x.fillStyle = g; x.beginPath(); x.moveTo(X + 1, Y); x.lineTo(X + w - 1, Y); x.lineTo(X + w - 1, Y + rh - 5); x.quadraticCurveTo(X + w / 2, Y + rh + 3, X + 1, Y + rh - 5); x.closePath(); x.fill() } });
+  const planks = (c, o = {}) => cv(128, (x, s) => { const n = o.n || 6, w = s / n; for (let i = 0; i < n; i++) { const k = 0.82 + Rn() * 0.36; x.fillStyle = hex(shade(c, k)); x.fillRect(i * w, 0, w, s); x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(i * w, 0, 1.6, s); x.fillStyle = 'rgba(255,255,255,0.07)'; x.fillRect(i * w + 2, 0, 1.4, s); for (let k2 = 0; k2 < 9; k2++) { x.fillStyle = 'rgba(0,0,0,' + (0.05 + Rn() * 0.1) + ')'; x.fillRect(i * w + 2 + Rn() * (w - 4), Rn() * s, 1, 10 + Rn() * 40) } if (Rn() < 0.5) { x.fillStyle = 'rgba(0,0,0,0.35)'; x.beginPath(); x.ellipse(i * w + w / 2, Rn() * s, 2.5, 4, 0, 0, 6.3); x.fill() } } });
+  const lavaTex = () => cv(128, (x, s) => { x.fillStyle = '#ff7a14'; x.fillRect(0, 0, s, s); for (let i = 0; i < 60; i++) { x.fillStyle = ['#ffd24a', '#ff9a20', '#e84a08', '#a02404'][Rn() * 4 | 0]; x.beginPath(); x.ellipse(Rn() * s, Rn() * s, 4 + Rn() * 14, 3 + Rn() * 8, Rn() * 3, 0, 6.3); x.fill() } for (let i = 0; i < 22; i++) { x.fillStyle = 'rgba(30,14,10,0.85)'; x.beginPath(); x.ellipse(Rn() * s, Rn() * s, 5 + Rn() * 12, 3 + Rn() * 7, Rn() * 3, 0, 6.3); x.fill() } });
+  const bannerTex = (c, c2, kind) => cv(64, (x, w, h) => { x.fillStyle = hex(c); x.fillRect(0, 0, w, h); for (let i = 0; i < 24; i++) { x.fillStyle = 'rgba(0,0,0,' + (0.03 + Rn() * 0.06) + ')'; x.fillRect(Rn() * w, 0, 2 + Rn() * 5, h) } x.strokeStyle = hex(c2); x.lineWidth = 4; x.strokeRect(5, 5, w - 10, h - 10); x.fillStyle = hex(c2);
+    if (kind === 'B') { x.beginPath(); x.moveTo(32, 30); x.lineTo(50, 62); x.lineTo(38, 62); x.lineTo(44, 92); x.lineTo(32, 112); x.lineTo(20, 92); x.lineTo(26, 62); x.lineTo(14, 62); x.closePath(); x.fill(); x.fillRect(12, 122, 40, 5) }
+    else { x.beginPath(); x.moveTo(8, 62); x.quadraticCurveTo(32, 30, 56, 62); x.quadraticCurveTo(32, 94, 8, 62); x.fill(); x.fillStyle = '#140c0a'; x.beginPath(); x.ellipse(32, 62, 4.5, 15, 0, 0, 6.3); x.fill(); x.fillStyle = hex(c2); for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(18 + i * 10, 104); x.lineTo(28 + i * 10, 104); x.lineTo(23 + i * 10, 122); x.fill() } } }, 160);
+  const runeTex = () => cv(128, (x, s) => { x.clearRect(0, 0, s, s); x.strokeStyle = '#ffb040'; x.lineWidth = 5; x.lineCap = 'round'; const G = [[[20, 20], [20, 108], [60, 64], [20, 20]], [[84, 16], [84, 112]], [[64, 40], [104, 40]], [[70, 90], [98, 70]]]; for (const p of G) { x.beginPath(); x.moveTo(p[0][0], p[0][1]); for (const q of p.slice(1)) x.lineTo(q[0], q[1]); x.stroke() } });
+  const PAL = {
+    C: { st: 0x4c474d, st2: 0x3d383f, trim: 0x6a6068, roof: 0x34293a, wood: 0x46302a, iron: 0x222026, ban: 0x8e1a12, ban2: 0xffb438, bone: 0xdcd4c0 }
+  };
+  function build(opt = {}) {
+    const v = 'C'; sd = 37; const P = PAL.C;
+    const L = (o) => new T.MeshLambertMaterial(o);
+    const ST = L({ map: ashlar(P.st, { tint: 0x5a4a58, soot: 1 }), vertexColors: true }), TR = L({ map: ashlar(P.trim, { rows: 3, vary: 0.14, mortar: 0.62 }), vertexColors: true }), RF = L({ map: tiles(P.roof) }), WD = L({ map: planks(P.wood) });
+    // kevesebb rajzolási hívás: a sötétebb kő az ST csúcsszínnel sötétítve (al), az egyszínű részek (vas, csont, obszidián, sötét nyílás, zászló) egy közös csúcsszínes anyagon (FC)
+    const FL = L({ vertexColors: true }), al = (M, k) => ({ al: M, k, map: M.map }), FC = c => ({ al: FL, c: lin(c) });
+    const ST2 = al(ST, 0.62), WD2 = FC(shade(P.wood, 0.72)), IR = FC(P.iron), DK = FC(0x0c0a0a), BN = FC(P.bone), BN2 = FC(shade(P.bone, 0.8)), OBS = FC(0x221c2c), FLG = FC(P.ban);
+    const GLW = new T.MeshBasicMaterial({ color: lin(0xff8a28) }), FIRE = opt.fire || new T.MeshBasicMaterial({ color: 0xff7a10 }), FIRE2 = opt.fire2 || new T.MeshBasicMaterial({ color: 0xffd040 });
+    const BAN = L({ map: bannerTex(P.ban, P.ban2, v), side: T.DoubleSide }); BAN.map.wrapS = BAN.map.wrapT = T.ClampToEdgeWrapping;
+    const LAVA = new T.MeshBasicMaterial({ map: lavaTex() }), RUNE = new T.MeshBasicMaterial({ map: runeTex(), transparent: true, depthWrite: false }), SM = FL;
+    const parts = [], cols = [], lights = []; let cur = null, flSh = false;
+    // ütköző az aktuális rész saját koordinátáiban (csak rész-szinten hívható, sub-on belül nem)
+    const col = (lx, lz, hw, hd, r = 0) => { const p = parts[parts.length - 1], c = Math.cos(p.ry), s2 = Math.sin(p.ry); cols.push([p.x + lx * c + lz * s2, p.z - lx * s2 + lz * c, hw, hd, p.ry + r]) };
+    const part = (x, z, ry = 0, noOcc) => { cur = new T.Group(); if (noOcc) cur.userData.noOcc = true; parts.push({ g: cur, x, z, ry }); return cur };
+    const sub = (x, y, z, f, ry = 0) => { const p = cur, g = new T.Group(); g.position.set(x, y, z); g.rotation.y = ry; p.add(g); cur = g; f(g); cur = p; return g };
+    const ao = (g, kb, kt, c) => { const p = g.attributes.position; g.computeBoundingBox(); const y0 = g.boundingBox.min.y, y1 = g.boundingBox.max.y, a = new Float32Array(p.count * 3), cr = c ? c.r : 1, cg = c ? c.g : 1, cb = c ? c.b : 1; for (let i = 0; i < p.count; i++) { const k = kb + (kt - kb) * ((p.getY(i) - y0) / (y1 - y0 || 1)); a[i * 3] = k * cr; a[i * 3 + 1] = k * cg; a[i * 3 + 2] = k * cb } g.setAttribute('color', new T.BufferAttribute(a, 3)); return g };
+    const fin = (g, m, x, y, z, o) => { let k = 1, c = null; if (m.al) { k = m.k || 1; c = m.c || null; m = m.al } if (m.vertexColors) ao(g, (o.kb == null ? 0.92 : o.kb) * k, (o.kt == null ? 1 : o.kt) * k, c); const me = new T.Mesh(g, m); me.position.set(x, y, z); if (o.rx) me.rotation.x = o.rx; if (o.ry) me.rotation.y = o.ry; if (o.rz) me.rotation.z = o.rz; if (o.ns || m === TR || (m === FL && !flSh)) me.userData.noShadow = true; cur.add(me); return me };
+    // doboz: y0 = az alja; flare: a talp kifelé szélesedik; slope: a teteje a +z oldalon behúzva (támpillér)
+    const B = (w, h, d, m, x, y0, z, o = {}) => { const g = new T.BoxGeometry(w, h, d); if (m.map) { const uv = g.attributes.uv, dm = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; for (let f = 0; f < 6; f++)for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * dm[f][0] / UU + (o.uo || 0), uv.getY(k) * dm[f][1] / UU) } }
+      const p = g.attributes.position; if (o.flare) for (let i = 0; i < p.count; i++)if (p.getY(i) < 0) { p.setZ(i, p.getZ(i) + Math.sign(p.getZ(i)) * o.flare); if (o.flareX) p.setX(i, p.getX(i) + Math.sign(p.getX(i)) * o.flare) }
+      if (o.slope) for (let i = 0; i < p.count; i++)if (p.getY(i) > 0 && p.getZ(i) > 0) p.setZ(i, p.getZ(i) - o.slope);
+      if (o.taper) for (let i = 0; i < p.count; i++)if (p.getY(i) > 0) { p.setX(i, p.getX(i) * o.taper); p.setZ(i, p.getZ(i) * o.taper) }
+      if (o.flare || o.slope || o.taper) g.computeVertexNormals(); return fin(g, m, x, y0 + h / 2, z, o) };
+    const Cy = (rt, rb, h, m, x, y0, z, seg = 16, o = {}) => { const g = new T.CylinderGeometry(rt, rb, h, seg, 1, !!o.open, o.t0 || 0, o.tl || PI * 2); if (m.map) { const uv = g.attributes.uv, k = (o.tl || PI * 2) * Math.max(rt, rb) / UU; for (let i = 0; i < uv.count; i++)uv.setXY(i, uv.getX(i) * k, uv.getY(i) * h / UU) } return fin(g, m, x, y0 + h / 2, z, o) };
+    const Co = (r, h, m, x, y0, z, seg = 16, o = {}) => { const g = new T.ConeGeometry(r, h, seg, 1, !!o.open); if (m.map) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++)uv.setXY(i, uv.getX(i) * (o.ur || 6), uv.getY(i) * (o.vr || 2)) } return fin(g, m, x, y0 + h / 2, z, o) };
+    // elvékonyodó, hajlított cső (szarv, borda, lánc)
+    const horn = (pts, r0, r1, m, N = 10, S = 6) => { const cu = new T.CatmullRomCurve3(pts.map(p => new T.Vector3(p[0], p[1], p[2]))), g = new T.TubeGeometry(cu, N, 1, S, false), p = g.attributes.position, c = new T.Vector3(); for (let i = 0; i <= N; i++) { cu.getPointAt(i / N, c); const r = r0 + (r1 - r0) * (i / N); for (let j = 0; j <= S; j++) { const k = i * (S + 1) + j; p.setXYZ(k, c.x + (p.getX(k) - c.x) * r, c.y + (p.getY(k) - c.y) * r, c.z + (p.getZ(k) - c.z) * r) } } g.computeVertexNormals(); return fin(g, m, 0, 0, 0, {}) };
+    const flame = (x, y, z, s = 1) => { Co(0.55 * s, 1.5 * s, FIRE, x, y, z, 6, { ns: 1 }); Co(0.3 * s, 0.9 * s, FIRE2, x, y + 0.1 * s, z, 5, { ns: 1 }) };
+    const banner = (x, y, z, w = 1.8, h = 4.6, ry = 0) => { const sh = new T.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(w / 2, -h); sh.lineTo(0, -h + w * 0.45); sh.lineTo(-w / 2, -h); sh.closePath(); const g = new T.ShapeGeometry(sh), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++)uv.setXY(i, p.getX(i) / w + 0.5, 1 + p.getY(i) / h); const me = fin(g, BAN, x, y, z, { ry }); me.userData.noShadow = true; sub(x, y, z, () => { B(w + 0.5, 0.14, 0.14, WD2, 0, -0.02, -0.06); for (const s of [-1, 1]) B(0.12, 0.3, 0.12, IR, s * (w / 2 + 0.2), -0.1, -0.06) }, ry); return me };
+    // ---- sárkánykoponya (orr +z felé) ----
+    const skull = (x, y, z, s = 1, o = {}) => sub(x, y, z, g => { g.scale.setScalar(s); if (o.rx) g.rotation.x = o.rx; const M = o.m || BN, M2 = o.m2 || BN2;
+      const cr = Cy(0.85, 1.25, 2.3, M, 0, 0, 0, 7, { rx: PI / 2 }); cr.position.set(0, 0.1, -0.5); cr.scale.set(1, 1, 0.78);
+      const sn = Cy(0.42, 0.9, 2.9, M, 0, 0, 0, 6, { rx: PI / 2 }); sn.position.set(0, -0.1, 1.9); sn.scale.set(1, 1, 0.62);
+      B(0.7, 0.22, 1.9, M2, 0, 0.36, 1.2, { rx: 0.1 }); B(0.34, 0.2, 0.3, DK, -0.2, 0.05, 3.2); B(0.34, 0.2, 0.3, DK, 0.2, 0.05, 3.2);
+      const jw = Cy(0.3, 0.72, 2.7, M2, 0, 0, 0, 5, { rx: PI / 2 }); jw.position.set(0, -1.0, 1.6); jw.scale.set(1, 1, 0.32); jw.rotation.x = PI / 2 + 0.2;
+      for (let k = 0; k < 6; k++)for (const sx of [-1, 1]) { const zz = 0.8 + k * 0.42, xx = sx * (0.74 - k * 0.062); Co(0.1, k === 1 ? 0.75 : 0.42, M, xx, -0.75 - (k === 1 ? 0.33 : 0), zz, 4, { rx: PI }); if (k % 2) Co(0.08, 0.36, M, xx * 0.9, -1.0 + k * 0.03, zz + 0.1, 4) }
+      for (const sx of [-1, 1]) { B(0.3, 0.52, 0.7, DK, sx * 0.86, 0.0, 0.3); if (!o.noGlow) B(0.12, 0.26, 0.34, GLW, sx * 0.97, 0.12, 0.3, { ns: 1 }); B(0.5, 0.26, 1.1, M, sx * 0.72, 0.6, 0.35, { rz: sx * 0.35, ry: sx * 0.15 });
+        horn([[sx * 0.7, 0.7, -1.0], [sx * 1.25, 1.5, -2.1], [sx * 1.45, 2.7, -2.7], [sx * 1.2, 3.9, -2.5]], 0.36, 0.05, M2, 9, 6); horn([[sx * 1.05, -0.2, -0.9], [sx * 1.7, 0.0, -1.5], [sx * 2.0, 0.5, -2.0]], 0.2, 0.04, M2, 6, 5); horn([[sx * 0.5, 0.8, -1.4], [sx * 0.6, 1.4, -2.0], [sx * 0.55, 2.0, -2.2]], 0.16, 0.03, M2, 5, 5) } });
+    // ---- fal: helyi x a hossza mentén, +z kifelé ----
+    const wall = (Lw, o = {}) => { const t = 2.6, H = HW, zo = t / 2; col(0, 0, Lw / 2, t / 2 + 0.3);
+      B(Lw, 1.5, t, ST, 0, 0, 0, { kb: 0.5, kt: 0.78, flare: 0.5 }); B(Lw, H - 1.5, t, ST, 0, 1.5, 0, { kb: 0.78, kt: 1 }); B(Lw, 0.24, 0.3, TR, 0, 1.45, zo + 0.1, { kb: 0.8, kt: 0.9 });
+      const n = Math.floor(Lw / 1.25); for (let i = 0; i < n; i++)B(0.44, 0.5, 0.6, ST2, -Lw / 2 + (i + 0.5) * Lw / n, H - 0.85, zo + 0.26, { kb: 0.62, kt: 0.9 });
+      B(Lw, 0.35, 0.82, TR, 0, H - 0.35, zo + 0.3, { kb: 0.85, kt: 1 }); B(Lw, 0.12, t - 0.2, TR, 0, H - 0.1, -0.1, { kb: 0.8, kt: 0.86 });
+      { B(Lw, 0.95, 0.5, ST, 0, H, zo + 0.42, { kb: 0.88, kt: 1 }); const m = Math.floor(Lw / 2.3); for (let i = 0; i < m; i++) { const x = -Lw / 2 + (i + 0.5) * Lw / m; B(1.25, 0.9, 0.56, ST, x, H + 0.95, zo + 0.42); B(1.42, 0.14, 0.74, TR, x, H + 1.85, zo + 0.42); if (v === 'C' && i % 2 === 0) Co(0.16, 0.9, OBS, x, H + 1.99, zo + 0.42, 4) } }
+      B(Lw, 0.3, 0.3, ST2, 0, H, -zo + 0.15, { kb: 0.9, kt: 1 });
+      const s = Math.max(1, Math.round(Lw / 6.5)); for (let i = 0; i < s; i++) { const x = -Lw / 2 + (i + 0.5) * Lw / s; B(0.66, 1.9, 0.1, TR, x, 3.0, zo + 0.03, { kb: 0.85, kt: 1 }); B(0.16, 1.45, 0.14, DK, x, 3.2, zo + 0.04); B(0.5, 0.14, 0.14, DK, x, 4.05, zo + 0.04); if (v === 'C' && o.runes && i % 2 === 1) { const r = fin(new T.PlaneGeometry(1.1, 1.1), RUNE, x, 5.6, zo + 0.02, { ns: 1 }); r.userData.noShadow = true } }
+      if (!o.nb) for (let i = 1; i < s; i++) { const x = -Lw / 2 + i * Lw / s; col(x, zo + 0.75, 1.0, 0.85); B(1.9, 1.3, 1.5, ST2, x, 0, zo + 0.7, { kb: 0.5, kt: 0.72, flare: 0.2 }); B(1.5, 4.4, 1.2, ST2, x, 1.3, zo + 0.55, { kb: 0.72, kt: 0.98, slope: 0.95 }); B(1.62, 0.2, 0.5, TR, x, 5.62, zo + 0.14); } };
+    // ---- kerek torony ----
+    const tower = (o) => { const r = o.r, h = o.h, S = o.seg || 16, M = o.m || ST2; col(0, 0, r + 0.25, r * 0.56); col(0, 0, r * 0.56, r + 0.25); col(0, 0, r * 0.82, r * 0.82);
+      Cy(r + 0.15, r + 0.95, 2.0, M, 0, 0, 0, S, { kb: 0.48, kt: 0.76 }); Cy(r, r + 0.15, h - 3, M, 0, 2, 0, S, { kb: 0.76, kt: 1 }); Cy(r + 0.2, r + 0.2, 0.3, TR, 0, 2.0, 0, S, { kb: 0.8, kt: 0.9 }); Cy(r + 0.16, r + 0.16, 0.28, TR, 0, HW + 1.9, 0, S);
+      Cy(r + 0.8, r, 1.0, M, 0, h - 1, 0, S, { kb: 0.6, kt: 0.95 }); for (let i = 0; i < S; i++) { const a = (i + 0.5) / S * PI * 2; B(0.4, 0.55, 0.7, M, Math.cos(a) * (r + 0.42), h - 1.25, Math.sin(a) * (r + 0.42), { ry: PI / 2 - a, kb: 0.6, kt: 0.85 }) }
+      Cy(r + 0.85, r + 0.85, 0.3, TR, 0, h, 0, S); Cy(r + 0.8, r + 0.8, 0.6, M, 0, h + 0.3, 0, S);
+      const mw = 2 * PI * (r + 0.55) / S * 0.92; for (let i = 0; i < S; i += 2) { const a = (i + 0.5) / S * PI * 2, x = Math.cos(a) * (r + 0.52), z = Math.sin(a) * (r + 0.52); B(mw, 0.95, 0.56, M, x, h + 0.9, z, { ry: PI / 2 - a }); B(mw + 0.14, 0.14, 0.72, TR, x, h + 1.85, z, { ry: PI / 2 - a }) }
+      for (const [a, y] of (o.win || [])) { const x = Math.cos(a), z = Math.sin(a); B(0.7, 1.7, 0.16, TR, x * (r + 0.05), y - 0.2, z * (r + 0.05), { ry: PI / 2 - a }); B(0.26, 1.2, 0.2, o.lit === false ? DK : GLW, x * (r + 0.08), y, z * (r + 0.08), { ry: PI / 2 - a, ns: 1 }) }
+      for (const a of (o.doors || [])) { const x = Math.cos(a), z = Math.sin(a); B(1.5, 2.3, 0.3, TR, x * (r - 0.02), HW, z * (r - 0.02), { ry: PI / 2 - a }); B(1.1, 2.0, 0.34, DK, x * r, HW, z * r, { ry: PI / 2 - a }) }
+      if (o.roof === 'cone' || o.roof === 'spire') { const rh = o.roofH || (o.roof === 'spire' ? 9 : 5.2), sp = o.roof === 'spire', rr = sp ? r + 0.25 : r + 1.0; Cy(r - 0.3, r - 0.3, 1.85, M, 0, h + 0.3, 0, S); Cy(rr - 0.1, rr - 0.1, 0.16, WD2, 0, h + 2.1, 0, S); Co(rr, rh, RF, 0, h + 2.2, 0, S, { ur: 8, vr: rh / 3 }); Cy(0.05, 0.09, 1.5, IR, 0, h + 2.0 + rh, 0, 5); fin(new T.SphereGeometry(0.2, 6, 5), sp ? GLW : IR, 0, h + 2.3 + rh, 0, { ns: 1 });
+        if (sp) for (let i = 0; i < S; i += 2) { const a = (i + 0.5) / S * PI * 2; Co(0.2, 1.3, OBS, Math.cos(a) * (r + 0.52), h + 1.99, Math.sin(a) * (r + 0.52), 4) }
+        if (o.flag !== false) for (const ry of [0, PI]) fin(new T.PlaneGeometry(1.5, 0.8), FLG, 0.8, h + 2.9 + rh, 0, { ns: 1, ry }) } };
+    // ---- kaputest ívvel (elöl +z) ----
+    const gateBlock = (gw, gh, z0, z1, aw, as, pointed, glowArch) => { const sh = new T.Shape(); sh.moveTo(-gw / 2, 0); sh.lineTo(gw / 2, 0); sh.lineTo(gw / 2, gh); sh.lineTo(-gw / 2, gh); sh.closePath(); const ho = new T.Path(); ho.moveTo(-aw, 0); ho.lineTo(-aw, as);
+      if (pointed) { ho.quadraticCurveTo(-aw, as + aw * 1.1, 0, as + aw * 1.75); ho.quadraticCurveTo(aw, as + aw * 1.1, aw, as) } else ho.absarc(0, as, aw, PI, 0, true); ho.lineTo(aw, 0); ho.closePath(); sh.holes.push(ho);
+      const g = new T.ExtrudeGeometry(sh, { depth: z1 - z0, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, z0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++)uv.setXY(i, uv.getX(i) / UU, uv.getY(i) / UU); fin(g, ST, 0, 0, 0, { kb: 0.55, kt: 1 });
+      // boltív-keret és zárókő
+      const top = pointed ? as + aw * 1.75 : as + aw, NV = pointed ? 16 : 12; for (let i = 0; i <= NV; i++) { const t = i / NV, a = PI * t; let x, y, nx, ny; if (pointed) { const u = t < 0.5 ? t * 2 : (1 - t) * 2, sx = t < 0.5 ? -1 : 1; x = sx * aw * (1 - u * u); y = as + aw * (2.2 * u - 0.45 * u * u); nx = sx * (1 - u * 0.75); ny = 0.25 + u * 0.75 } else { x = -Math.cos(a) * aw; y = as + Math.sin(a) * aw; nx = -Math.cos(a); ny = Math.sin(a) }
+        B(0.62, 0.62, 0.3, TR, x + nx * 0.3, y + ny * 0.3 - 0.31, z1 + 0.02, { rz: pointed ? 0 : a - PI / 2, kb: 0.9, kt: 1 }); if (glowArch) B(0.2, 0.2, 0.12, GLW, x + nx * 0.85, y + ny * 0.85 - 0.1, z1 + 0.06, { ns: 1 }) }
+      for (const s of [-1, 1]) { B(0.7, as, 0.34, TR, s * (aw + 0.32), 0, z1 + 0.02, { kb: 0.6, kt: 1 }); B(0.9, 0.5, 0.5, TR, s * (aw + 0.32), 0, z1 + 0.06) } B(0.9, 1.0, 0.44, TR, 0, top + 0.05, z1 + 0.04);
+      return top };
+    const portcullis = (aw, y0, y1, z) => { for (let i = 0; i < 7; i++) { const x = -aw + 0.3 + i * (2 * aw - 0.6) / 6; B(0.13, y1 - y0, 0.13, IR, x, y0, z); Co(0.1, 0.4, IR, x, y0 - 0.4, z, 4, { rx: PI }) } for (let k = 0; k < 3; k++)B(2 * aw, 0.13, 0.15, IR, 0, y0 + 0.3 + k * (y1 - y0 - 0.5) / 2, z) };
+    const doors = (aw, h, z) => { for (const s of [-1, 1]) sub(s * aw, 0, z, () => { B(aw - 0.1, h, 0.26, WD, -s * (aw - 0.1) / 2, 0.1, 0); for (const y of [0.9, h * 0.5, h - 0.8]) B(aw - 0.1, 0.22, 0.32, IR, -s * (aw - 0.1) / 2, y, 0); B(0.3, 0.3, 0.4, IR, -s * (aw - 0.5), h * 0.45, 0) }, s * 1.25) };
+    const crenRect = (w, d, y, M = ST) => { for (const [L2, x, z, ry] of [[w, 0, d / 2 - 0.28, 0], [w, 0, -d / 2 + 0.28, 0], [d, w / 2 - 0.28, 0, PI / 2], [d, -w / 2 + 0.28, 0, PI / 2]]) sub(x, y, z, () => { B(L2, 0.7, 0.56, M, 0, 0, 0, { kb: 0.9, kt: 1 }); const m = Math.max(2, Math.floor(L2 / 2.2)); for (let i = 0; i < m; i++) { const xx = -L2 / 2 + (i + 0.5) * L2 / m; B(1.2, 0.9, 0.58, M, xx, 0.7, 0); B(1.36, 0.14, 0.74, TR, xx, 1.6, 0) } }, ry) };
+    const hipRoof = (w, d, h, y, M = RF) => { const g = new T.ConeGeometry(1, 1, 4, 1); g.rotateY(PI / 4); g.scale(w / 1.4142, h, d / 1.4142); g.computeVertexNormals(); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++)uv.setXY(i, uv.getX(i) * 8, uv.getY(i) * 2); return fin(g, M, 0, y + h / 2, 0, {}) };
+    const stairs = (x0, dir, z) => { const n = 14, sh = HW / n; col(x0 + dir * 6.26, z, 6.7, 0.8); for (let i = 0; i < n; i++)B(0.85, sh * (i + 1), 1.5, i % 2 ? ST2 : ST, x0 + dir * i * 0.85, 0, z, { kb: 0.6, kt: 0.95 }); B(1.5, HW, 1.5, ST, x0 + dir * (n * 0.85 + 0.3), 0, z, { kb: 0.6, kt: 0.95 }) };
+    // =================== C: vulkáni fellegvár ===================
+    if (v === 'C') {
+      for (const [sx, sz] of [[1, -1], [1, 1], [-1, 1]]) { part(sx * R, sz * R); const out = Math.atan2(sz, sx); tower({ r: 4.2, h: 15.5, roof: 'spire', roofH: 9.5, win: [[out, 5], [out, 8.6], [out, 12.2], [out + 0.95, 12.2], [out - 0.95, 12.2], [out + 0.95, 8.6], [out - 0.95, 8.6]], doors: [sz > 0 ? -PI / 2 : PI / 2, sx > 0 ? PI : 0] });
+        for (let i = 0; i < 5; i++) { const a = out - 1.1 + i * 0.55; horn([[Math.cos(a) * 4.9, 1.9, Math.sin(a) * 4.9], [Math.cos(a) * 4.55, 6, Math.sin(a) * 4.55], [Math.cos(a) * 4.35, 11.5, Math.sin(a) * 4.35]], 0.09, 0.03, LAVA, 6, 4).userData.noShadow = true } }
+      part(0.8, -R, PI); wall(32.6, { runes: 1 }); part(R, 0, PI / 2); wall(33.4, { runes: 1 }); stairs(-15.5, 1, -2.05); part(-R, 0.8, -PI / 2); wall(32.6, { runes: 1 });
+      for (const s of [-1, 1]) { part(s * 11.6, R); wall(10.6, { nb: 1 }); banner(0, 6.5, 1.75, 2.0, 5.0) }
+      // kaputorony csúcsíves kapuval, két toronnyal
+      flSh = true; part(0, R); gateBlock(13, 13.6, -2.2, 3.2, 2.7, 3.2, true, true); for (const s of [-1, 1]) col(s * 4.4, 0.5, 2.1, 2.75); portcullis(2.7, 4.6, 7.4, 2.4); doors(2.65, 5.6, -1.8); sub(0, 0, 0.5, () => { crenRect(13.6, 6.0, 13.6); B(13.4, 0.3, 5.8, TR, 0, 13.3, 0) });
+      for (let i = 0; i < 10; i++)B(0.44, 0.6, 0.7, ST2, -5.85 + i * 1.3, 12.4, 3.4, { kb: 0.6, kt: 0.9 }); B(13.3, 0.36, 0.9, TR, 0, 13.0, 3.5);
+      sub(0, 0, 0.5, () => { B(7.6, 2.4, 3.6, ST2, 0, 13.9, 0, { kb: 0.8, kt: 1 }); hipRoof(8.6, 4.6, 5.2, 16.3); for (const s of [-1, 1]) Co(0.24, 1.8, OBS, s * 3.4, 16.3, 0, 4); for (let i = 0; i < 3; i++) { B(0.6, 1.5, 0.14, TR, -2.2 + i * 2.2, 14.2, 1.82); B(0.3, 1.1, 0.16, GLW, -2.2 + i * 2.2, 14.4, 1.84, { ns: 1 }) } });
+      for (const s of [-1, 1]) B(1.2, 2.0, 0.3, DK, s * 6.4, HW, -0.4, { ry: PI / 2 });
+      flSh = false; for (const s of [-1, 1]) { part(s * 7.0, R + 2.8); tower({ r: 2.6, h: 16.5, seg: 8, roof: 'spire', roofH: 7.5, win: [[PI / 2, 5], [PI / 2, 9], [PI / 2, 13], [s > 0 ? 0.3 : PI - 0.3, 13]] }) }
+      flSh = true; part(0, R, 0, 1); skull(0, 10.5, 4.7, 1.2, { rx: 0.6 }); B(2.8, 0.45, 1.5, TR, 0, 8.9, 3.7); for (const s of [-1, 1]) {
+        // sárkányszobor talapzaton
+        col(s * 7.4, 9.5, 2.0, 2.7); col(s * 4.4, 6.4, 0.85, 0.85);
+        sub(s * 7.4, 0, 9.5, () => { B(3.6, 0.6, 5.0, ST2, 0, 0, 0, { kb: 0.5, kt: 0.8, flare: 0.3, flareX: 1 }); B(3.0, 1.9, 4.4, ST, 0, 0.6, 0, { kb: 0.7, kt: 1 }); B(3.3, 0.3, 4.7, TR, 0, 2.5, 0); const r = fin(new T.PlaneGeometry(1.4, 1.4), RUNE, 0, 1.55, 2.22, { ns: 1 });
+          if (window.SK3 && !opt.noStatue) { const d = SK3.make('C', 'voros', { scale: 0.5, seed: 5 + s, merge: false, rings: 30 }), c1 = lin(0x6a646c), c2 = lin(0x4e4852);
+            d.traverse(q => { if (!q.isMesh) return; if (q.material && q.material.isMeshBasicMaterial) { q.material = GLW; q.userData.noShadow = true; return } const g = q.geometry = q.geometry.clone(), n = g.attributes.position.count, c = n > 400 ? c1 : c2, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b } g.setAttribute('color', new T.BufferAttribute(a, 3)); q.material = SM });
+            d.traverse(q => { q.userData.keep = 0 }); d.userData = {}; d.position.set(0, 2.8, -0.3); d.rotation.y = -s * 0.45; cur.add(d) }
+          else skull(0, 3.6, 0.3, 0.9, { m: FC(0x6a646c), m2: FC(0x4e4852) }) });
+        sub(s * 4.4, 0, 6.4, () => { B(1.5, 0.7, 1.5, ST2, 0, 0, 0, { kb: 0.6, kt: 0.9 }); Cy(0.9, 0.5, 0.6, OBS, 0, 0.7, 0, 8); Cy(0.75, 0.75, 0.1, LAVA, 0, 1.26, 0, 8, { ns: 1 }); flame(0, 1.3, 0, 1.3); lights.push([s * 4.4, 2.6, R + 6.4, 1.3, 15]) }) }
+      // öregtorony az ÉNy-i sarkon
+      flSh = false; part(-R - 1.5, -R - 1.5); const kw = 13, kh = 16; col(0, 0, kw / 2 + 0.6, kw / 2 + 0.6); col(4.6, kw / 2 + 1.2, 1.45, 1.0);
+      B(kw + 0.4, 2.4, kw + 0.4, ST2, 0, 0, 0, { kb: 0.45, kt: 0.75, flare: 0.8, flareX: 1 }); B(kw, kh - 2.4, kw, ST, 0, 2.4, 0, { kb: 0.75, kt: 1 }); B(kw + 0.3, 0.3, kw + 0.3, TR, 0, 2.4, 0); B(kw + 0.3, 0.3, kw + 0.3, TR, 0, 9.6, 0);
+      for (const [fx, fz, ry] of [[0, 1, 0], [1, 0, PI / 2], [0, -1, PI], [-1, 0, -PI / 2]]) sub(fx * kw / 2, 0, fz * kw / 2, () => { for (let i = 0; i < 9; i++)B(0.5, 0.6, 0.75, ST2, -5.4 + i * 1.35, kh - 1.0, 0.3, { kb: 0.6, kt: 0.9 }); B(kw + 1.3, 0.4, 0.9, TR, 0, kh - 0.4, 0.35);
+        for (const x of [-3.4, 0, 3.4]) { B(0.9, 2.6, 0.14, TR, x, 11.0, 0.03); B(0.42, 2.0, 0.18, GLW, x, 11.3, 0.04, { ns: 1 }); if (x) { B(0.8, 1.9, 0.14, TR, x, 5.2, 0.03); B(0.3, 1.4, 0.18, GLW, x, 5.4, 0.04, { ns: 1 }) } }
+        if (fx < 0 || fz < 0) { for (const x of [-1.7, 1.7]) horn([[x, 2.6, 0.12], [x * 0.9, 7, 0.1], [x * 1.25, 10.4, 0.1]], 0.1, 0.03, LAVA, 6, 4).userData.noShadow = true; banner(0, 9.2, 0.25, 2.2, 5.4) } }, ry);
+      crenRect(kw + 1.4, kw + 1.4, kh);
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) sub(sx * kw / 2, 9.6, sz * kw / 2, () => { Co(1.9, 2.4, ST2, 0, -2.4, 0, 8, { rx: PI, kb: 0.6, kt: 0.9 }); Cy(1.9, 1.9, 8.6, ST2, 0, 0, 0, 8, { kb: 0.8, kt: 1 }); Cy(2.1, 2.1, 0.3, TR, 0, 8.6, 0, 8); Co(2.3, 5.2, RF, 0, 8.9, 0, 8, { ur: 5, vr: 2 }); Cy(0.04, 0.07, 1.2, IR, 0, 14.0, 0, 4); const a = Math.atan2(sz, sx); B(0.24, 1.0, 0.2, GLW, Math.cos(a) * 1.85, 5.2, Math.sin(a) * 1.85, { ry: PI / 2 - a, ns: 1 }) });
+      // felső torony és jelzőtűz
+      B(8.4, 8.2, 8.4, ST2, 0, kh, 0, { kb: 0.8, kt: 1 }); B(8.8, 0.3, 8.8, TR, 0, kh + 4, 0); for (const [fx, fz, ry] of [[0, 1, 0], [1, 0, PI / 2], [0, -1, PI], [-1, 0, -PI / 2]]) sub(fx * 4.2, kh, fz * 4.2, () => { for (const x of [-1.8, 1.8]) { B(0.8, 2.2, 0.14, TR, x, 4.8, 0.03); B(0.36, 1.7, 0.18, GLW, x, 5.0, 0.04, { ns: 1 }) } for (let i = 0; i < 6; i++)B(0.46, 0.55, 0.7, ST2, -3.4 + i * 1.36, 7.3, 0.28, { kb: 0.6, kt: 0.9 }); B(9.6, 0.36, 0.8, TR, 0, 7.85, 0.32) }, ry);
+      crenRect(9.6, 9.6, kh + 8.2, ST2); Cy(2.6, 1.6, 1.2, OBS, 0, kh + 8.2, 0, 10); Cy(2.3, 2.3, 0.12, LAVA, 0, kh + 9.32, 0, 10, { ns: 1 }); flame(0, kh + 9.3, 0, 3.4); flame(1.0, kh + 9.3, 0.6, 2.0); flame(-0.9, kh + 9.3, -0.7, 2.2); lights.push([-R - 1.5, kh + 11, -R - 1.5, 2.0, 46]);
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) Co(0.3, 2.6, OBS, sx * 4.5, kh + 9.1, sz * 4.5, 4);
+      // ajtó és lépcső az udvar felé
+      sub(4.6, 0, kw / 2, () => { B(2.6, 3.6, 0.3, TR, 0, 0, 0.05); B(1.9, 3.1, 0.34, WD, 0, 0, 0.08); for (const y of [0.8, 2.2]) B(1.9, 0.18, 0.4, IR, 0, y, 0.08); for (let i = 0; i < 3; i++)B(2.8, 0.25 * (3 - i), 0.6, TR, 0, 0, 0.5 + i * 0.6, { kb: 0.7, kt: 0.95 }); for (const s of [-1, 1]) { B(0.3, 0.7, 0.1, GLW, s * 1.7, 2.4, 0.2, { ns: 1 }) } });
+      B(1.2, 2.0, 0.3, DK, kw / 2, HW, 1.5, { ry: PI / 2 }); B(1.2, 2.0, 0.3, DK, 1.5, HW, kw / 2);
+    }
+    return { parts, cols, lights };
+  }
+  return { build };
+})();
+{const [cx,cz]=HREGT.fort,X=HJX+cx,y0=height(X,cz);const r=VR3.build({fire:mats.fire,fire2:mats.fire2});
+  for(const p of r.parts){p.g.rotation.y=p.ry;p.g.position.set(X+p.x,y0,cz+p.z);shadowed(p.g);p.g.traverse(q=>{if(q.isMesh&&q.userData.noShadow)q.castShadow=false});mergeStatic(p.g);scene.add(p.g)}
+  for(const c of r.cols)colAdd(X+c[0],cz+c[1],c[2],c[3],c[4],'varfal');
+  for(const l of r.lights)KL.add(X+l[0],y0+l[1],cz+l[2],0xff7a20,l[3],l[4],{on:()=>night>0.2});
+  }
 // ================= v91: a helyi mentés újratöltése, miután minden modul felvette a saját tárgyait
 // A korai applySave(localD) a késői modulok (pl. Hajnalföld) előtt fut, és eldobja a még ismeretlen tárgyakat
 // (táska, bank, felszerelés), megbízást és háziállatot; utána a csonka állapot visszamentődött. Itt már minden
