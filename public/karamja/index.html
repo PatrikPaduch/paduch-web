@@ -11244,6 +11244,237 @@ window.VR4 = (() => {
     for (const s of [-1, 1]) { const ex = s * 9.33, ez = 16.12, tx = s * 4.6, tz = 17.8, L = Math.hypot(ex - tx, ez - tz) + 0.5, th = s * Math.atan2(tz - ez, Math.abs(ex - tx)), cx = (ex + tx) / 2, cz = (ez + tz) / 2;
       const k = F.fill(new THREE.Group(), L, s > 0 ? 1 : 0); k.rotation.y = th; k.position.set(WX + cx, y0, JZ + cz); done(k, occT(Math.hypot(cx, cz), Math.atan2(cz, cx), 0.15, y0 + 13.5));
       colAdd(WX + cx, JZ + cz, L / 2, 0.8, th, 'trontermfal'); colAdd(WX + tx, JZ + tz, 1.1, 1.1, 0, 'trontermfal') } } }
+// ================= v98: óriás bossok új alakja a user választása szerint: Jégóriás (Gleccser-óriás, jégsziklákból), Kőkolosszus (Sziklaóriás, mohos sziklákból, fenyővel),
+// Napkovács-gólem (Kohógólem, szegecselt kazán izzó kohóajtóval). Formált, külön mozgó végtagok, járás-animáció. A régi építők továbbra is lefutnak (a véletlen-sorozatok
+// miatt), az új modell utánuk épül; a harc kódja, a helyek és a statisztikák a régiek. Újraépítés: terv/v98/build.py
+// Karamja v98 próba (ORI3): óriás bossok (Jégóriás, Kőkolosszus, Napkovács-gólem) három-három változatban. Kell hozzá: THREE és a játék SK3.tube lofolója.
+// Nem fogyaszt a játék rnd()/Rn() sorozatából. Minden modell +z felé néz, a talpa y=0-n áll.
+// jeg(v) / ko(v) / nap(v) -> csoport, userData { body, head, armL, armR, legL, legR [, core] }  (a végtagok a vállnál / csípőnél forgatható csoportok;
+// a Napkovács userData.core hálójának SAJÁT anyaga van, és minden izzó része ezt az anyagot használja: a csata kódja ennek a színét állítja)
+window.ORI3 = (() => {
+  const T = THREE, V3 = T.Vector3, C = T.Color, PI = Math.PI, UU = 2.2;
+  const tubeF = (...a) => ((typeof SK3 !== 'undefined' && SK3.tube) || window.SK3.tube)(...a);
+  const lin = h => new C(h).convertSRGBToLinear();
+  const K = o => { const r = {}; for (const k in o) r[k] = lin(o[k]); return r };
+  const h3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s) };
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, v) => { const t = cl((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) };
+  // ---- textúrák (szürkeárnyalat, a csúcsszínt szorozza): kőszemcse repedésekkel, zúzmarás jég, csiszolt fém ----
+  let TX = null;
+  const tex = () => { if (TX) return TX; let s = 11; const R = () => { s = (s * 16807) % 2147483647; return s / 2147483647 };
+    const mk = (n, f) => { const c = document.createElement('canvas'); c.width = c.height = n; f(c.getContext('2d'), n); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t };
+    const crack = (c, n, cnt, col, lw) => { c.strokeStyle = col; c.lineCap = 'round'; for (let i = 0; i < cnt; i++) { c.lineWidth = lw * (0.6 + R()); c.beginPath(); let x = R() * n, y = R() * n, a = R() * 6.28; c.moveTo(x, y); for (let k = 0; k < 7; k++) { a += (R() - 0.5) * 1.6; x += Math.cos(a) * 14; y += Math.sin(a) * 14; c.lineTo(x, y) } c.stroke() } };
+    const grain = mk(256, (c, n) => { c.fillStyle = '#d4d4d4'; c.fillRect(0, 0, n, n); for (let i = 0; i < 2600; i++) { c.fillStyle = R() < 0.5 ? 'rgba(0,0,0,' + (0.04 + R() * 0.1) + ')' : 'rgba(255,255,255,' + (0.05 + R() * 0.12) + ')'; c.fillRect(R() * n, R() * n, 1 + R() * 3, 1 + R() * 3) } crack(c, n, 10, 'rgba(0,0,0,0.38)', 1.2) });
+    const frost = mk(256, (c, n) => { c.fillStyle = '#d8d8d8'; c.fillRect(0, 0, n, n); for (let i = 0; i < 60; i++) { const g = c.createLinearGradient(0, 0, 0, n); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,' + (0.1 + R() * 0.25) + ')'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(R() * n, 0, 1 + R() * 6, n) } crack(c, n, 12, 'rgba(255,255,255,0.6)', 1); for (let i = 0; i < 700; i++) { c.fillStyle = 'rgba(255,255,255,' + (0.1 + R() * 0.3) + ')'; c.fillRect(R() * n, R() * n, 1.5, 1.5) } });
+    const metal = mk(256, (c, n) => { c.fillStyle = '#cdcdcd'; c.fillRect(0, 0, n, n); for (let i = 0; i < 900; i++) { c.fillStyle = R() < 0.5 ? 'rgba(0,0,0,' + (0.02 + R() * 0.05) + ')' : 'rgba(255,255,255,' + (0.03 + R() * 0.06) + ')'; c.fillRect(R() * n, R() * n, 2 + R() * 9, 1 + R() * 2) } for (let i = 0; i < 260; i++) { c.fillStyle = 'rgba(0,0,0,' + (0.05 + R() * 0.12) + ')'; c.fillRect(R() * n, R() * n, 2, 2) } });
+    return TX = { grain, frost, metal } };
+  // ---- építőkészlet: minden elem az "aktuális" csoportba kerül (into / G) ----
+  function kit() { const X = tex(), L = o => new T.MeshLambertMaterial(o);
+    const M = { stone: L({ vertexColors: true, map: X.grain }), ice: L({ vertexColors: true, map: X.frost, emissive: lin(0x143a58) }), metal: new T.MeshPhongMaterial({ vertexColors: true, map: X.metal, specular: lin(0x6a5a3a), shininess: 34 }), plain: L({ vertexColors: true }) };
+    const glow = c => new T.MeshBasicMaterial({ color: new C(c) });
+    let cur = null; const a = new V3(), b = new V3(), c = new V3(), nn = new V3(), ce = new V3(), oc = new C(), up0 = new V3(0, 1, 0);
+    const into = (g, f) => { const p = cur; cur = g; f(g); cur = p; return g };
+    const G = (x, y, z, f, r) => { const g = new T.Group(); g.position.set(x, y, z); if (r) g.rotation.set(r[0] || 0, r[1] || 0, r[2] || 0); cur.add(g); return f ? into(g, f) : g };
+    const put = (g, mat, x, y, z, o = {}) => { const m = new T.Mesh(g, mat); m.position.set(x, y, z); if (o.dir) m.quaternion.setFromUnitVectors(up0, a.set(o.dir[0], o.dir[1], o.dir[2]).normalize()); else if (o.r) m.rotation.set(o.r[0] || 0, o.r[1] || 0, o.r[2] || 0); if (o.ns) m.userData.noShadow = true; cur.add(m); return m };
+    // lapolt (nem indexelt) geometria: laponkénti szín fn(normál, középpont, szín, lapindex) és doboz-vetítésű UV
+    const face = (g, fn) => { const p = g.attributes.position, n = p.count, col = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+      for (let i = 0; i < n; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2); ce.copy(a).add(b).add(c).multiplyScalar(1 / 3); nn.copy(b).sub(a).cross(c.sub(a)).normalize(); fn(nn, ce, oc, i / 3);
+        const ax = Math.abs(nn.x), ay = Math.abs(nn.y), az = Math.abs(nn.z); for (let q = 0; q < 3; q++) { const j = i + q, x = p.getX(j), y = p.getY(j), z = p.getZ(j); col[j * 3] = oc.r; col[j * 3 + 1] = oc.g; col[j * 3 + 2] = oc.b; if (ay >= ax && ay >= az) { uv[j * 2] = x / UU; uv[j * 2 + 1] = z / UU } else if (ax >= az) { uv[j * 2] = z / UU; uv[j * 2 + 1] = y / UU } else { uv[j * 2] = x / UU; uv[j * 2 + 1] = y / UU } } }
+      g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.computeVertexNormals(); return g };
+    // csúcsonkénti szín: alulról felfelé világosodik, a felső lapok világosabbak, az alsók sötétek; bx: doboz-vetítésű UV
+    const vcol = (g, col, kb = 0.72, kt = 1.05, bx) => { g.computeBoundingBox(); const p = g.attributes.position, nr = g.attributes.normal, y0 = g.boundingBox.min.y, y1 = g.boundingBox.max.y, cc = new Float32Array(p.count * 3), uv = g.attributes.uv;
+      for (let i = 0; i < p.count; i++) { const ny = nr.getY(i), q = (kb + (kt - kb) * ((p.getY(i) - y0) / (y1 - y0 || 1))) * (ny > 0.6 ? 1.1 : ny < -0.6 ? 0.62 : 0.9 + 0.12 * Math.abs(nr.getZ(i))); cc[i * 3] = col.r * q; cc[i * 3 + 1] = col.g * q; cc[i * 3 + 2] = col.b * q;
+        if (bx) { const ax = Math.abs(nr.getX(i)), ay = Math.abs(ny), az = Math.abs(nr.getZ(i)), x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (ay >= ax && ay >= az) uv.setXY(i, x / UU, z / UU); else if (ax >= az) uv.setXY(i, z / UU, y / UU); else uv.setXY(i, x / UU, y / UU) } }
+      g.setAttribute('color', new T.BufferAttribute(cc, 3)); return g };
+    // szikla: megrázott ikozaéder. P = { c1, c2, top?, topK? } (top: a felfelé néző lapok színe, pl. moha vagy hó)
+    const rock = (sx, sy, sz, x, y, z, P, o = {}) => { const seed = o.seed == null ? x * 3.7 + y * 5.1 + z * 2.3 : o.seed, g = new T.IcosahedronGeometry(1, o.det == null ? 1 : o.det), p = g.attributes.position, jit = o.jit == null ? 0.2 : o.jit;
+      for (let i = 0; i < p.count; i++) { const px = p.getX(i), py = p.getY(i), pz = p.getZ(i), q = 1 + (h3(Math.round(px * 97) + seed * 13.7, Math.round(py * 97), Math.round(pz * 97)) - 0.5) * 2 * jit; p.setXYZ(i, px * q * sx, py * q * sy, pz * q * sz) }
+      face(g, (n, q, col, i) => { col.copy(P.c1).lerp(P.c2, h3(i * 1.7 + seed, 3, 7)); if (P.top && n.y > 0.3) col.lerp(P.top, sm(0.3, 0.75, n.y) * (P.topK == null ? 0.85 : P.topK)); col.multiplyScalar((0.66 + 0.42 * cl((q.y / sy + 1) / 2, 0, 1)) * (0.93 + 0.14 * h3(i, seed, 1))) });
+      return put(g, o.mat || M.stone, x, y, z, o) };
+    // kristály / hasáb: az alja a megadott ponton, o.dir irányba nő. P = { lo, hi }
+    const crystal = (r, h, tip, x, y, z, P, o = {}) => { const H = h + tip, seed = o.seed == null ? x * 3.1 + z * 5.3 + y : o.seed, S = o.S || 6, top = o.top == null ? 0.78 : o.top;
+      const ga = new T.CylinderGeometry(r * top, r, h, S, 1).toNonIndexed(); ga.translate(0, h / 2, 0); const gb = new T.ConeGeometry(r * top, tip, S, 1).toNonIndexed(); gb.translate(0, h + tip / 2, 0);
+      const pa = ga.attributes.position.array, pb = gb.attributes.position.array, pos = new Float32Array(pa.length + pb.length); pos.set(pa); pos.set(pb, pa.length); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3));
+      face(g, (n, q, col) => { col.copy(P.lo).lerp(P.hi, cl(q.y / H, 0, 1)); col.multiplyScalar(0.78 + 0.4 * Math.abs(Math.sin(Math.atan2(n.z, n.x) * 1.5 + seed))) });
+      return put(g, o.mat || M.ice, x, y, z, o) };
+    const block = (w, h, d, x, y0, z, col, o = {}) => { const g = new T.BoxGeometry(w, h, d), p = g.attributes.position; g.translate(0, h / 2, 0);
+      if (o.taper != null || o.taperZ != null) { const tx = o.taper == null ? 1 : o.taper, tz = o.taperZ == null ? tx : o.taperZ; for (let i = 0; i < p.count; i++) if (p.getY(i) > h / 2) { p.setX(i, p.getX(i) * tx); p.setZ(i, p.getZ(i) * tz) } g.computeVertexNormals() }
+      vcol(g, col, o.kb, o.kt, true); return put(g, o.mat || M.stone, x, y0, z, o) };
+    const cyl = (rt, rb, h, x, y0, z, col, o = {}) => { const g = new T.CylinderGeometry(rt, rb, h, o.S || 14, 1, !!o.open); g.translate(0, h / 2, 0); const uv = g.attributes.uv, q = 2 * PI * Math.max(rt, rb) / UU; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * q, uv.getY(i) * h / UU); vcol(g, col, o.kb, o.kt); return put(g, o.mat || M.metal, x, y0, z, o) };
+    const cone = (r, h, x, y0, z, col, o = {}) => { const g = new T.ConeGeometry(r, h, o.S || 8, 1); g.translate(0, h / 2, 0); vcol(g, col, o.kb, o.kt); return put(g, o.mat || M.metal, x, y0, z, o) };
+    const sph = (r, x, y, z, col, o = {}) => { const g = new T.SphereGeometry(r, o.ws || 12, o.hs || 9, 0, PI * 2, 0, o.tl || PI); if (o.sc) g.scale(o.sc[0], o.sc[1], o.sc[2]); vcol(g, col, o.kb, o.kt); return put(g, o.mat || M.metal, x, y, z, o) };
+    const tor = (R, r, x, y, z, col, o = {}) => { const g = new T.TorusGeometry(R, r, o.rs || 6, o.ts || 18, o.arc || PI * 2); if (o.flat) g.rotateX(PI / 2); vcol(g, col, o.kb == null ? 0.85 : o.kb, o.kt); return put(g, o.mat || M.metal, x, y, z, o) };
+    const gl = (geo, mat, x, y, z, o = {}) => put(geo, mat, x, y, z, Object.assign({ ns: 1 }, o));
+    const loft = (pts, N, S, colf, mat, o = {}) => { const m = new T.Mesh(tubeF(pts, N, S, colf, o), mat); cur.add(m); return m };
+    return { M, glow, into, G, put, rock, crystal, block, cyl, cone, sph, tor, gl, loft } }
+  const finish = (g, u) => { g.traverse(m => { if (m.isMesh) { m.castShadow = !m.userData.noShadow; m.receiveShadow = false } }); g.userData = u; return g };
+  const box = (w, h, d) => new T.BoxGeometry(w, h, d);
+
+  // =================== JÉGÓRIÁS (kb. 5 magas) ===================
+  function jeg(v) { const k = kit(), { M, G, rock, crystal, block, cyl, cone, sph, gl, loft, into } = k, g = new T.Group(), u = {};
+    const P = K({ c1: 0xa6d2ee, c2: 0x78b0de, top: 0xf2faff, lo: 0x4f8fd0, hi: 0xdaf4ff, skin: 0x9ac6e6, skin2: 0x5f93c4 });
+    const IR = { c1: P.c1, c2: P.c2, top: P.top, topK: 0.9 }, CR = { lo: P.lo, hi: P.hi }, ICI = K({ lo: 0xbfe6fa, hi: 0xffffff }), FUR = K({ c1: 0xf2f0ea, c2: 0xd6d2c8 }), EYE = k.glow(0xb4f8ff), GL = k.glow(0x7ae0ff);
+    const ir = (sx, sy, sz, x, y, z, o = {}) => rock(sx, sy, sz, x, y, z, IR, Object.assign({ mat: M.ice }, o));
+    into(g, () => {
+      if (v === 'A') { // Gleccser-óriás: jégsziklákból rakott, görnyedt óriás kristálytüskés vállal, jégcsap-szakállal
+        const ID = K({ c1: 0x5e9fd6, c2: 0x4683c0, top: 0xcfe9fa }), dk = (sx, sy, sz, x, y, z, o = {}) => rock(sx, sy, sz, x, y, z, { c1: ID.c1, c2: ID.c2, top: ID.top, topK: 0.5 }, Object.assign({ mat: M.ice }, o));
+        const leg = s => G(s * 0.85, 2.5, 0, () => { ir(0.62, 0.8, 0.66, 0, -0.5, 0, { seed: s * 3, jit: 0.15 }); dk(0.42, 0.3, 0.44, 0, -1.2, 0.04, { seed: s * 4 }); ir(0.56, 0.72, 0.6, 0, -1.75, 0.06, { seed: s * 5, jit: 0.15 }); ir(0.78, 0.3, 1.02, 0, -2.25, 0.25, { seed: s * 6, jit: 0.1 }); crystal(0.13, 0.25, 0.3, s * 0.35, -0.5, 0.45, CR, { dir: [s * 0.5, 0.5, 0.8] }) });
+        u.legL = leg(-1); u.legR = leg(1);
+        dk(1.0, 0.5, 0.8, 0, 2.6, 0, { seed: 2 }); dk(0.9, 0.55, 0.75, 0, 3.2, 0.05, { seed: 4 });
+        u.body = ir(1.7, 1.15, 1.2, 0, 4.15, 0.2, { seed: 6, det: 2, jit: 0.13 }); ir(1.05, 0.5, 0.85, 0, 3.55, 0.3, { seed: 8, jit: 0.14 });
+        const arm = s => G(s * 2.05, 4.5, 0.1, () => { ir(0.92, 0.72, 0.88, 0, 0.15, 0, { seed: s * 7, jit: 0.15 }); for (const [dx, dz, h] of [[0.1, 0, 1.15], [0.48, -0.25, 0.8], [-0.3, 0.22, 0.65], [0.3, 0.35, 0.5]]) crystal(0.21, h * 0.6, h * 0.6, s * dx, 0.5, dz, CR, { dir: [s * (0.35 + dx * 0.5), 1, dz] });
+          dk(0.44, 0.7, 0.46, s * 0.22, -0.85, 0, { seed: s * 9 }); ir(0.66, 0.95, 0.68, s * 0.34, -2.0, 0.22, { seed: s * 11, jit: 0.15 }); ir(0.8, 0.62, 0.82, s * 0.36, -3.0, 0.38, { seed: s * 13, jit: 0.12 }); for (let i = 0; i < 3; i++) crystal(0.12, 0.15, 0.3, s * 0.36 + (i - 1) * 0.3, -3.25, 0.95, CR, { dir: [(i - 1) * 0.2, -0.5, 1] }) });
+        u.armL = arm(-1); u.armR = arm(1);
+        u.head = G(0, 5.15, 0.5, () => { ir(0.66, 0.62, 0.64, 0, 0, 0, { seed: 15, jit: 0.13 }); dk(0.7, 0.2, 0.42, 0, 0.2, 0.36, { seed: 17, jit: 0.08 }); dk(0.5, 0.3, 0.45, 0, -0.42, 0.25, { seed: 19 }); for (const s of [-1, 1]) gl(new T.SphereGeometry(0.1, 8, 6), EYE, s * 0.26, 0.0, 0.58);
+          for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.2; crystal(0.075, 0.25 + 0.3 * (1 - Math.abs(i - 2) / 2), 0.32, x, -0.45, 0.5, ICI, { dir: [x * 0.3, -1, 0.22], S: 5 }) }
+          for (const [x, z, h] of [[-0.34, -0.1, 0.55], [0.05, -0.25, 0.8], [0.36, -0.05, 0.5]]) crystal(0.12, h * 0.6, h * 0.5, x, 0.45, z, CR, { dir: [x * 0.6, 1, z * 0.6] }) });
+        for (const [x, y, z, h, lx] of [[0, 4.7, -0.8, 1.7, 0], [-0.65, 4.5, -0.75, 1.25, -0.35], [0.7, 4.45, -0.7, 1.15, 0.4], [-0.25, 4.0, -1.0, 0.9, -0.1], [0.35, 3.9, -1.0, 0.8, 0.2]]) crystal(0.27, h * 0.6, h * 0.55, x, y, z, CR, { dir: [lx, 1, -0.55] });
+        gl(new T.OctahedronGeometry(0.28, 0), GL, 0, 4.1, 1.36).scale.set(1, 1.5, 0.5) }
+      else if (v === 'B') { // Kristályóriás: karcsú, hegyes kristályhasábokból álló alak, a mellkasában izzó mag, pengekarok
+        const leg = s => G(s * 0.55, 2.7, 0, () => { crystal(0.36, 0.9, 0.35, 0, 0.1, 0, CR, { dir: [s * 0.08, -1, 0.05] }); crystal(0.29, 0.95, 0.75, s * 0.07, -0.95, 0.05, CR, { dir: [-s * 0.03, -1, -0.02], seed: s }); crystal(0.2, 0.12, 0.25, s * 0.07, -1.0, 0.3, CR, { dir: [0, 0.2, 1] });
+          for (const [dx, dz] of [[0.3, 0.25], [-0.25, 0.3], [0.05, -0.3]]) crystal(0.1, 0.18, 0.25, s * 0.02 + dx, -2.7, dz, CR, { dir: [dx, 0.8, dz] }) });
+        u.legL = leg(-1); u.legR = leg(1);
+        crystal(0.62, 0.3, 0.4, 0, 2.55, 0, CR, { S: 8 }); crystal(0.62, 0.1, 0.5, 0, 2.55, 0, CR, { dir: [0, -1, 0], S: 8 });
+        for (const s of [-1, 1]) { const m = crystal(0.5, 1.2, 0.5, s * 0.32, 2.7, 0, CR, { dir: [s * 0.28, 1, 0], seed: s * 2 }); if (s > 0) u.body = m; for (let i = 0; i < 3; i++) crystal(0.1, 0.5, 0.3, s * 0.78, 3.2 + i * 0.32, 0.2, CR, { dir: [-s * 0.9, 0.25, 0.55] }) }
+        crystal(0.4, 1.5, 0.6, 0, 2.7, -0.3, CR, { dir: [0, 1, -0.12], seed: 5 }); gl(new T.OctahedronGeometry(0.34, 0), GL, 0, 3.75, 0.42); gl(new T.OctahedronGeometry(0.2, 0), EYE, 0, 3.75, 0.5);
+        const arm = s => G(s * 1.25, 4.3, 0, () => { crystal(0.3, 0.5, 0.5, 0, 0, 0, CR, { dir: [s * 0.9, 0.6, 0] }); crystal(0.2, 0.5, 0.45, 0, 0.1, -0.2, CR, { dir: [s * 0.5, 1, -0.4] }); crystal(0.18, 0.4, 0.4, 0, 0.1, 0.2, CR, { dir: [s * 0.6, 0.9, 0.4] });
+          crystal(0.24, 0.9, 0.3, 0, 0, 0, CR, { dir: [s * 0.15, -1, 0], seed: s * 3 }); crystal(0.34, 1.0, 1.0, s * 0.14, -0.95, 0.03, CR, { dir: [s * 0.05, -1, 0.12], seed: s * 4 }); crystal(0.12, 0.3, 0.3, s * 0.2, -1.25, -0.1, CR, { dir: [s * 0.8, 0.3, -0.5] }) });
+        u.armL = arm(-1); u.armR = arm(1);
+        u.head = G(0, 5.15, 0.1, () => { crystal(0.34, 0.15, 0.55, 0, 0, 0, CR, { top: 1 }); crystal(0.34, 0.05, 0.4, 0, 0, 0, CR, { dir: [0, -1, 0], top: 1 }); for (const s of [-1, 1]) gl(new T.OctahedronGeometry(0.075, 0), EYE, s * 0.15, 0.14, 0.3);
+          for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.42; crystal(0.08, 0.3, 0.32, Math.sin(a) * 0.3, 0.3, -0.15, CR, { dir: [Math.sin(a), 1, -0.3] }) } });
+        for (const [x, y, z] of [[-1.9, 5.0, 0.3], [1.95, 4.7, -0.2], [0.9, 5.7, -0.5]]) gl(new T.OctahedronGeometry(0.13, 0), GL, x, y, z).scale.y = 1.6 }
+      else { // Fagyharcos: élő, izmos jégóriás hóprém-palásttal, szarvas sisakkal, zúzmarás szakállal, kristálybunkóval
+        const skin = (t, an, c, x, y, z) => { c.copy(P.skin).lerp(P.skin2, 0.5 + 0.5 * Math.sin(an)); c.multiplyScalar(0.9 + 0.2 * h3(Math.round(x * 3), Math.round(y * 3), Math.round(z * 3))) };
+        const WD = lin(0x5a3c22), ST = lin(0x56606e), BN = lin(0xe9e2cc), LE = lin(0x4a3424), fur = (sx, sy, sz, x, y, z, o = {}) => rock(sx, sy, sz, x, y, z, FUR, Object.assign({ mat: M.plain, jit: 0.3 }, o));
+        const leg = s => G(s * 0.42, 2.2, 0, () => { loft([[0, 0.1, 0, 0.42, 0.42], [0, -0.9, 0.04, 0.34, 0.36], [0, -1.8, 0, 0.26, 0.28]], 8, 10, skin, M.ice, { ur: 3, vr: 0.6 }); fur(0.42, 0.34, 0.64, 0, -1.9, 0.15, { seed: s * 3 }); fur(0.38, 0.2, 0.38, 0, -1.55, 0, { seed: s * 5 }) });
+        u.legL = leg(-1); u.legR = leg(1);
+        u.body = loft([[0, 2.2, 0, 0.7, 0.5], [0, 2.8, 0.04, 0.78, 0.56], [0, 3.5, 0.06, 1.05, 0.66], [0, 4.05, 0, 0.95, 0.55], [0, 4.4, -0.02, 0.42, 0.36]], 14, 14, skin, M.ice, { ur: 4, vr: 0.6 });
+        cyl(0.82, 0.8, 0.3, 0, 2.12, 0, LE, { mat: M.plain }); block(0.7, 0.95, 0.12, 0, 1.25, 0.52, LE, { mat: M.plain, taper: 0.8 }); block(0.7, 0.95, 0.12, 0, 1.25, -0.5, LE, { mat: M.plain, taper: 0.8 }); gl(new T.OctahedronGeometry(0.16, 0), GL, 0, 2.27, 0.82);
+        fur(1.3, 0.5, 0.75, 0, 4.15, -0.28, { det: 2, seed: 7 }); fur(0.7, 0.4, 0.5, 0, 3.6, -0.6, { seed: 9 });
+        const arm = s => G(s * 1.12, 4.05, 0, () => { fur(0.56, 0.42, 0.56, 0, 0.12, 0, { seed: s * 11 }); loft([[0, 0, 0, 0.36, 0.36], [s * 0.12, -0.85, 0, 0.3, 0.3], [s * 0.16, -1.75, 0.18, 0.27, 0.27]], 8, 10, skin, M.ice, { ur: 3, vr: 0.6 });
+          crystal(0.31, 0.5, 0.12, s * 0.14, -1.8, 0.16, CR, { dir: [0, 1, -0.1], top: 1, S: 8 }); sph(0.34, s * 0.16, -2.05, 0.22, P.skin, { mat: M.ice });
+          if (s > 0) G(s * 0.16, -2.05, 0.28, () => { cyl(0.08, 0.1, 2.5, 0, -0.5, 0, WD, { mat: M.plain, S: 7 }); for (const [dx, dz, h] of [[0, 0, 0.9], [0.22, 0.05, 0.6], [-0.2, 0.1, 0.55], [0.05, -0.22, 0.6], [0, 0.22, 0.5]]) crystal(0.2, h * 0.5, h * 0.6, dx * 0.4, 1.75, dz * 0.4, CR, { dir: [dx * 2.2, 1, dz * 2.2] }) }, [1.15, 0, 0]) });
+        u.armL = arm(-1); u.armR = arm(1);
+        u.head = G(0, 4.78, 0.12, () => { sph(0.46, 0, 0, 0, P.skin, { mat: M.ice }); sph(0.5, 0, 0.08, -0.02, ST, { tl: PI * 0.5 }); block(0.16, 0.2, 0.2, 0, -0.12, 0.42, P.skin2, { mat: M.ice, taper: 0.6 }); for (const s of [-1, 1]) { gl(new T.SphereGeometry(0.06, 8, 6), EYE, s * 0.17, 0.0, 0.42);
+            loft([[s * 0.42, 0.2, 0, 0.14, 0.14], [s * 0.85, 0.42, 0, 0.11, 0.11], [s * 1.0, 0.92, 0.05, 0.06, 0.06], [s * 0.86, 1.32, 0.1, 0.012, 0.012]], 10, 7, (t, an, c) => c.copy(BN).multiplyScalar(1 - t * 0.25), M.plain, { ref: [0, 0, 1] }) }
+          for (let i = -3; i <= 3; i++) crystal(0.09, 0.3 + 0.28 * (1 - Math.abs(i) / 3), 0.35, i * 0.11, -0.2, 0.34, ICI, { dir: [i * 0.08, -1, 0.3], S: 5 }); crystal(0.09, 0.2, 0.3, 0, 0.5, 0.2, CR, { dir: [0, 1, 0.3] }) }) }
+    });
+    return finish(g, u) }
+
+  // =================== KŐKOLOSSZUS (kb. 9,5 magas) ===================
+  function ko(v) { const k = kit(), { M, G, rock, crystal, block, cyl, cone, sph, tor, gl, into } = k, g = new T.Group(), u = {};
+    into(g, () => {
+      if (v === 'A') { // Sziklaóriás: egymásra rakott, mohos sziklákból álló óriás, kis fenyővel a vállán, rúnás mellkassal
+        const P = K({ c1: 0x8d877b, c2: 0x6f695e, d1: 0x6a655c, d2: 0x524e46, moss: 0x5c8a34 }), RK = { c1: P.c1, c2: P.c2, top: P.moss, topK: 0.8 }, RD = { c1: P.d1, c2: P.d2, top: P.moss, topK: 0.55 }, RUNE = k.glow(0x6ae4ff), GR = K({ c1: 0x4f8a2e, c2: 0x35661e });
+        const rk = (sx, sy, sz, x, y, z, o = {}) => rock(sx, sy, sz, x, y, z, o.dark ? RD : RK, o);
+        const leg = s => G(s * 1.25, 4.3, 0, () => { rk(1.1, 1.5, 1.1, 0, -1.0, 0, { seed: s * 3 }); rk(0.95, 0.5, 0.95, 0, -2.2, 0.1, { dark: 1, seed: s * 4 }); rk(1.0, 1.45, 1.05, 0, -3.1, 0.05, { seed: s * 5 }); rk(1.35, 0.55, 1.75, 0, -3.95, 0.35, { seed: s * 6, jit: 0.12, dark: 1 }) });
+        u.legL = leg(-1); u.legR = leg(1);
+        rk(2.1, 1.0, 1.5, 0, 4.4, 0, { dark: 1, seed: 1 }); rk(2.3, 1.4, 1.8, 0, 5.5, 0.1, { seed: 2 });
+        u.body = rk(3.1, 2.2, 2.15, 0, 7.1, 0.25, { seed: 3, det: 2, jit: 0.17 }); rk(1.6, 0.9, 1.3, 0, 8.7, -0.55, { seed: 4 });
+        const arm = (s, big) => G(s * 3.25, 8.0, 0.1, () => { rk(1.5 * big, 1.2 * big, 1.4 * big, 0, 0.1, 0, { seed: s * 7 }); rk(0.9 * big, 1.5, 0.9 * big, s * 0.2, -1.5, 0, { seed: s * 8, dark: 1 }); rk(1.15 * big, 1.7, 1.15 * big, s * 0.3, -3.3, 0.3, { seed: s * 9 }); rk(1.35 * big, 1.1 * big, 1.4 * big, s * 0.3, -4.9, 0.55, { seed: s * 10, jit: 0.14, dark: 1 });
+          if (s < 0) { cyl(0.09, 0.15, 1.1, -0.2, 1.05, -0.2, lin(0x5a3c22), { mat: M.plain, S: 6 }); for (let i = 0; i < 3; i++) cone(0.72 - i * 0.2, 0.95, -0.2, 1.7 + i * 0.55, -0.2, lin(0x2f6a2a), { mat: M.plain, S: 7 }); rock(0.45, 0.3, 0.45, 0.6, 1.15, 0.3, GR, { mat: M.plain, jit: 0.3 }) }
+          else { rock(0.55, 0.35, 0.5, 0.2, 1.3, -0.2, GR, { mat: M.plain, jit: 0.3 }); rock(0.35, 0.25, 0.35, -0.5, 1.2, 0.4, GR, { mat: M.plain, jit: 0.3 }) } });
+        u.armL = arm(-1, 1); u.armR = arm(1, 1.18);
+        u.head = G(0, 8.75, 1.15, () => { rk(1.0, 0.9, 0.95, 0, 0, 0, { seed: 11 }); rk(1.05, 0.3, 0.6, 0, 0.36, 0.42, { seed: 12, dark: 1, jit: 0.1 }); rk(0.8, 0.4, 0.6, 0, -0.55, 0.32, { seed: 13, dark: 1 }); for (const s of [-1, 1]) gl(box(0.32, 0.14, 0.12), RUNE, s * 0.38, 0.06, 0.88) });
+        gl(new T.TorusGeometry(0.62, 0.07, 5, 20), RUNE, 0, 7.0, 2.33); gl(box(0.1, 0.85, 0.06), RUNE, 0, 7.0, 2.36); for (const s of [-1, 1]) gl(box(0.1, 0.5, 0.06), RUNE, s * 0.22, 7.22, 2.36, { r: [0, 0, -s * 0.8] }) }
+      else if (v === 'B') { // Ősi őrszobor: faragott kőtömbökből épített, koronás szobor arany pántokkal és izzó rúnákkal
+        const st = lin(0xb9b1a0), sd = lin(0x8f887a), gd = lin(0xd8a838), RUNE = k.glow(0xffd76a);
+        const B = (w, h, d, x, y0, z, o = {}) => block(w, h, d, x, y0, z, o.c || st, o), GB = (w, h, d, x, y0, z, o = {}) => block(w, h, d, x, y0, z, gd, Object.assign({ mat: M.metal, kb: 0.8 }, o));
+        const leg = s => G(s * 1.15, 4.5, 0, () => { B(1.5, 2.0, 1.6, 0, -2.0, 0); GB(1.7, 0.35, 1.8, 0, -2.3, 0); B(1.7, 0.75, 1.9, 0, -2.95, 0.05, { c: sd }); B(1.3, 1.5, 1.4, 0, -4.1, 0, { taper: 1.12 }); B(1.8, 0.5, 2.4, 0, -4.5, 0.35, { c: sd, taper: 0.85 }); gl(box(0.14, 1.0, 0.06), RUNE, 0, -3.4, 0.76) });
+        u.legL = leg(-1); u.legR = leg(1);
+        B(3.5, 1.1, 2.1, 0, 4.3, 0, { c: sd }); GB(3.7, 0.4, 2.3, 0, 5.0, 0); B(1.3, 2.1, 0.25, 0, 2.85, 1.12, { c: sd, taper: 0.85 }); gl(box(0.12, 1.1, 0.06), RUNE, 0, 3.9, 1.27); gl(box(0.6, 0.12, 0.06), RUNE, 0, 4.3, 1.27);
+        B(2.9, 1.2, 1.8, 0, 5.4, 0, { taper: 1.2 }); u.body = B(4.3, 2.3, 2.4, 0, 6.6, 0.05, { taper: 1.04 }); GB(4.55, 0.3, 2.6, 0, 8.7, 0.05); B(2.2, 0.5, 1.9, 0, 9.0, 0, { c: sd });
+        cyl(0.95, 0.95, 0.14, 0, 7.7, 1.22, gd, { dir: [0, 0, 1], S: 20 }); gl(new T.TorusGeometry(0.62, 0.07, 5, 24), RUNE, 0, 7.7, 1.4); gl(box(0.1, 0.9, 0.05), RUNE, 0, 7.7, 1.4); gl(box(0.9, 0.1, 0.05), RUNE, 0, 7.7, 1.4);
+        const arm = s => G(s * 3.05, 8.6, 0, () => { B(2.0, 1.4, 2.2, s * 0.1, -0.6, 0, { taper: 0.85 }); GB(2.15, 0.3, 2.35, s * 0.1, -0.75, 0); B(1.15, 1.9, 1.25, s * 0.15, -2.5, 0, { c: sd }); GB(1.3, 0.35, 1.4, s * 0.15, -2.8, 0);
+          B(1.5, 2.2, 1.6, s * 0.15, -5.0, 0.15, { taper: 0.8 }); gl(box(0.14, 1.3, 0.06), RUNE, s * 0.15, -3.9, 0.92, { r: [-0.07, 0, 0] }); GB(1.62, 0.3, 1.72, s * 0.15, -5.05, 0.15); B(1.55, 1.05, 1.6, s * 0.15, -6.1, 0.2, { c: sd }) });
+        u.armL = arm(-1); u.armR = arm(1);
+        u.head = G(0, 9.5, 0.1, () => { B(1.5, 1.7, 1.5, 0, 0, 0); B(1.2, 1.25, 0.2, 0, 0.2, 0.78, { c: sd, taper: 0.8 }); for (const s of [-1, 1]) gl(box(0.34, 0.12, 0.08), RUNE, s * 0.3, 0.98, 0.9); B(0.2, 0.7, 0.2, 0, 0.35, 0.9); B(0.9, 0.7, 0.3, 0, -0.5, 0.75, { c: sd, taper: 0.5 });
+          GB(1.7, 0.3, 1.7, 0, 1.7, 0); for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.62; GB(0.28, 0.45 + (2 - Math.abs(i - 2)) * 0.22, 0.28, Math.sin(a) * 0.72, 2.0, Math.cos(a) * 0.72, { taper: 0.2 }) } }) }
+      else { // Bazaltkolosszus: hatszögű bazaltoszlop-kötegekből álló óriás, az oszlopok között izzó láva
+        const BA = K({ lo: 0x24242a, hi: 0x4c4c56 }), LAVA = k.glow(0xff6a14), OB = K({ lo: 0x101014, hi: 0x3a3a48 });
+        const hex = (r, h, x, y, z, o = {}) => crystal(r, h, r * 0.25, x, y, z, BA, Object.assign({ mat: M.stone, top: 1, S: 6 }, o));
+        // oszlopköteg: n oszlop körben és egy középen; a völgyekben izzó mag látszik. A csoport helyi origója a köteg alja.
+        const bundle = (R, H, n, seed) => { const r = R * 0.42; hex(r, H * (0.95 + 0.1 * h3(seed, 0, 0)), 0, 0, 0, { seed }); for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + seed; hex(r, H * (0.72 + 0.3 * h3(seed, i, 1)), Math.cos(a) * (R - r), 0, Math.sin(a) * (R - r), { seed: seed + i, r: [0, a, 0] }) }
+          gl(new T.CylinderGeometry(R * 0.8, R * 0.8, H * 0.62, 12, 1, true), LAVA, 0, H * 0.36, 0) };
+        const leg = s => G(s * 1.2, 4.2, 0, () => { G(0, -4.2, 0, () => bundle(0.95, 4.1, 6, s * 2 + 3)); G(0, -4.2, 0.25, () => bundle(1.25, 0.95, 7, s * 4 + 1)) });
+        u.legL = leg(-1); u.legR = leg(1);
+        G(0, 3.5, 0, () => bundle(1.9, 3.4, 7, 5)); u.body = G(0, 5.7, 0.1, () => bundle(2.5, 2.7, 8, 9)).children[0];
+        const arm = s => G(s * 3.1, 7.7, 0, () => { G(-s * 0.3, -0.4, 0, () => bundle(1.0, 2.3, 6, s * 11 + 2), [0, 0, -s * 0.85]); G(0, 0.2, 0, () => bundle(0.72, 2.7, 6, s * 13 + 4), [PI, 0, 0]); G(s * 0.15, -2.2, 0.2, () => bundle(0.98, 3.1, 6, s * 15 + 6), [PI, 0, 0]) });
+        u.armL = arm(-1); u.armR = arm(1);
+        u.head = G(0, 8.45, 0.7, () => { bundle(0.8, 1.45, 6, 21); gl(box(0.9, 0.18, 0.1), LAVA, 0, 0.82, 0.78); gl(box(0.44, 0.1, 0.1), LAVA, 0, 0.5, 0.8) });
+        gl(box(0.26, 1.7, 0.1), LAVA, 0.1, 6.5, 2.52, { r: [0, 0, 0.12] }); gl(box(0.2, 0.9, 0.1), LAVA, -0.35, 7.1, 2.5, { r: [0, 0, -0.5] });
+        for (const [x, y, z, h, lx] of [[0, 7.9, -1.6, 1.8, 0], [-0.9, 7.7, -1.5, 1.3, -0.4], [0.9, 7.6, -1.45, 1.2, 0.45]]) crystal(0.3, h * 0.5, h * 0.6, x, y, z, OB, { mat: M.stone, dir: [lx, 1, -0.6] }) }
+    });
+    return finish(g, u) }
+
+  // =================== NAPKOVÁCS-GÓLEM (kb. 7 magas) ===================
+  function nap(v) { const k = kit(), { M, G, rock, crystal, block, cyl, cone, sph, tor, gl, loft, into } = k, g = new T.Group(), u = {};
+    const P = K({ brz: 0xa86c2c, brzD: 0x6e4420, gold: 0xe2b040, iron: 0x3c3c44, ironL: 0x62626e, wood: 0x5a3c22 }), CORE = k.glow(0xff7a10);
+    const { brz, brzD, gold, iron, ironL } = P, MB = (w, h, d, x, y0, z, c, o = {}) => block(w, h, d, x, y0, z, c, Object.assign({ mat: M.metal, kb: 0.78 }, o));
+    const rivets = (R, y, n, r = 0.07) => { for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * PI * 2; sph(r, Math.cos(a) * R, y, Math.sin(a) * R, gold, { ws: 6, hs: 4 }) } };
+    into(g, () => {
+      if (v === 'A') { // Kohógólem: szegecselt kazántörzs izzó kohóajtóval, kéményekkel, pöröly és fogó a kezében
+        const leg = s => G(s * 0.95, 1.95, 0, () => { cyl(0.5, 0.62, 1.5, 0, -1.55, 0, brzD); cyl(0.66, 0.66, 0.22, 0, -0.95, 0, iron); sph(0.62, 0, 0, 0, brz); MB(1.15, 0.42, 1.6, 0, -1.95, 0.22, iron, { taper: 0.8 }) });
+        u.legL = leg(-1); u.legR = leg(1);
+        cyl(1.25, 1.0, 0.75, 0, 1.7, 0, iron);
+        u.body = cyl(1.75, 1.5, 3.0, 0, 2.4, 0, brz, { S: 20 }); for (const [y, R] of [[2.55, 1.55], [3.85, 1.66], [5.12, 1.77]]) { cyl(R, R, 0.22, 0, y, 0, brzD, { S: 20 }); rivets(R + 0.02, y + 0.11, 16) }
+        sph(1.75, 0, 5.38, 0, brz, { sc: [1, 0.45, 1], tl: PI / 2, ws: 20 });
+        MB(1.7, 1.9, 0.5, 0, 2.85, 1.42, iron); MB(1.9, 0.25, 0.6, 0, 4.75, 1.42, gold); u.core = gl(new T.PlaneGeometry(1.25, 1.45), CORE, 0, 3.8, 1.69); for (let i = -2; i <= 2; i++) MB(0.09, 1.5, 0.09, i * 0.27, 3.05, 1.72, iron); MB(1.3, 0.1, 0.1, 0, 3.75, 1.74, iron);
+        u.head = G(0, 6.1, 0.15, () => { cyl(0.55, 0.62, 0.6, 0, 0, 0, brzD); sph(0.56, 0, 0.6, 0, brz, { tl: PI / 2 }); gl(box(0.72, 0.14, 0.1), CORE, 0, 0.36, 0.55); MB(0.12, 0.55, 0.6, 0, 0.95, -0.05, gold, { taperZ: 0.5, taper: 1 }) });
+        for (const s of [-1, 1]) { cyl(0.26, 0.32, 2.4, s * 0.8, 4.7, -1.2, iron, { dir: [s * 0.12, 1, -0.25] }); cyl(0.34, 0.34, 0.22, s * 1.07, 6.9, -1.76, brzD, { dir: [s * 0.12, 1, -0.25] }); gl(new T.CircleGeometry(0.24, 10), CORE, s * 1.1, 7.13, -1.82, { r: [-PI / 2 - 0.25, 0, 0] }) }
+        const arm = s => G(s * 2.2, 5.0, 0, () => { sph(0.82, 0, 0, 0, brz); tor(0.82, 0.07, 0, 0, 0, gold, { ts: 20 }).rotation.y = PI / 2; cyl(0.38, 0.4, 1.5, s * 0.1, -1.7, 0, brzD); sph(0.46, s * 0.1, -1.8, 0, iron); cyl(0.42, 0.5, 1.5, s * 0.12, -3.4, 0.15, brz); cyl(0.54, 0.54, 0.25, s * 0.12, -3.5, 0.15, gold);
+          if (s > 0) G(s * 0.12, -3.5, 0.3, () => { cyl(0.11, 0.11, 3.3, 0, -0.8, 0, P.wood, { mat: M.plain, S: 8 }); MB(1.5, 0.95, 0.95, 0, 2.3, 0, iron); for (const q of [-1, 1]) MB(0.2, 1.05, 1.05, q * 0.45, 2.25, 0, gold); gl(box(0.06, 0.6, 0.6), CORE, 0.77, 2.78, 0); gl(box(0.06, 0.6, 0.6), CORE, -0.77, 2.78, 0) }, [1.2, 0, 0]);
+          else { sph(0.4, s * 0.12, -3.6, 0.15, iron); for (const q of [-1, 1]) MB(0.16, 1.0, 0.34, s * 0.12 + q * 0.24, -3.7, 0.15, iron, { taper: 0.4, r: [PI, 0, q * 0.18] }) } });
+        u.armL = arm(-1); u.armR = arm(1) }
+      else if (v === 'B') { // Napbronz őr: karcsú, páncélos bronzóriás napkoronggal a mellén, sugárkoszorúval a feje mögött, hosszú nyelű nappöröllyel
+        const mc = (c0, c1) => (t, an, c) => c.copy(c0).lerp(c1 || c0, 0.5 + 0.5 * Math.sin(an)).multiplyScalar(0.92 + 0.12 * Math.cos(an * 2));
+        const leg = s => G(s * 0.62, 2.9, 0, () => { loft([[0, 0.1, 0, 0.52, 0.52], [0, -1.1, 0.05, 0.4, 0.44], [0, -1.3, 0.08, 0.46, 0.5], [0, -2.5, 0, 0.32, 0.36]], 12, 12, mc(brz, brzD), M.metal, { ur: 3, vr: 0.5 }); cyl(0.36, 0.36, 0.14, 0, -1.25, 0.45, gold, { dir: [0, 0, 1] }); cyl(0.36, 0.4, 0.28, 0, -2.68, 0, gold); MB(0.75, 0.32, 1.3, 0, -2.9, 0.22, brzD, { taper: 0.75 }) });
+        u.legL = leg(-1); u.legR = leg(1);
+        u.body = loft([[0, 2.9, 0, 0.9, 0.7], [0, 3.5, 0, 0.74, 0.6], [0, 4.3, 0.05, 1.18, 0.84], [0, 5.2, 0.08, 1.62, 1.02], [0, 5.75, 0, 1.28, 0.82], [0, 6.0, 0, 0.5, 0.45]], 16, 16, mc(brz, brzD), M.metal, { ur: 4, vr: 0.5 });
+        cyl(1.0, 0.98, 0.32, 0, 2.78, 0, gold, { S: 18 }); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + PI / 6; MB(0.74, 1.25, 0.13, Math.sin(a) * 1.0, 1.58, Math.cos(a) * 0.82, i % 2 ? brz : brzD, { taper: 0.7, r: [0, a, 0] }) }
+        for (const y of [3.45, 3.85]) cyl(0.82, 0.8, 0.14, 0, y, 0, brzD, { S: 16 });
+        cyl(0.72, 0.72, 0.12, 0, 5.0, 0.98, gold, { dir: [0, 0.12, 1], S: 20 }); u.core = gl(new T.CircleGeometry(0.42, 16), CORE, 0, 5.02, 1.12, { r: [-0.12, 0, 0] }); for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; cone(0.1, i % 2 ? 0.34 : 0.55, Math.cos(a) * 0.7, 5.0 + Math.sin(a) * 0.7, 1.0, gold, { dir: [Math.cos(a), Math.sin(a), 0.1], S: 4 }) }
+        const arm = s => G(s * 1.85, 5.45, 0, () => { sph(0.88, 0, 0.05, 0, brz, { sc: [1, 0.72, 1], tl: PI / 2 }); sph(0.76, s * 0.28, -0.18, 0, gold, { sc: [1, 0.7, 1], tl: PI / 2 }); sph(0.62, s * 0.52, -0.42, 0, brz, { sc: [1, 0.7, 1], tl: PI / 2 }); cone(0.16, 0.6, 0, 0.6, 0, gold, { S: 4 });
+          loft([[0, 0, 0, 0.42, 0.42], [s * 0.1, -1.1, 0, 0.33, 0.33], [s * 0.12, -1.3, 0.03, 0.38, 0.38], [s * 0.15, -2.4, 0.2, 0.29, 0.29]], 12, 10, mc(brz, brzD), M.metal, { ur: 3, vr: 0.5 }); cyl(0.37, 0.33, 0.55, s * 0.14, -2.3, 0.17, gold); sph(0.36, s * 0.15, -2.58, 0.22, brzD);
+          if (s > 0) G(s * 0.15, -2.58, 0.46, () => { cyl(0.085, 0.085, 6.3, 0, -2.82, 0, brzD, { S: 8 }); cone(0.13, 0.4, 0, -2.82, 0, gold, { dir: [0, -1, 0] }); MB(1.45, 0.85, 0.85, 0, 3.0, 0, brz); for (const q of [-1, 1]) { MB(0.18, 0.96, 0.96, q * 0.64, 2.95, 0, gold); gl(new T.CircleGeometry(0.28, 12), CORE, q * 0.74, 3.42, 0, { r: [0, q * PI / 2, 0] }) } cone(0.22, 0.55, 0, 3.85, 0, gold, { S: 4 }) }) });
+        u.armL = arm(-1); u.armR = arm(1);
+        u.head = G(0, 6.2, 0.05, () => { sph(0.55, 0, 0.36, 0, brz, { sc: [0.9, 1.1, 1] }); MB(0.6, 0.7, 0.13, 0, 0.0, 0.46, gold, { taper: 0.7 }); for (const s of [-1, 1]) gl(box(0.18, 0.08, 0.06), CORE, s * 0.16, 0.48, 0.54); MB(0.12, 0.85, 1.05, 0, 0.68, -0.12, gold, { taperZ: 0.45, taper: 1 }) });
+        tor(1.45, 0.09, 0, 6.7, -0.6, gold, { ts: 28 }); cyl(0.08, 0.08, 0.6, 0, 5.6, -0.6, gold); for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; cone(0.13, i % 2 ? 0.45 : 0.8, Math.cos(a) * 1.5, 6.7 + Math.sin(a) * 1.5, -0.6, gold, { dir: [Math.cos(a), Math.sin(a), 0], S: 4 }) } }
+      else { // Üllőhátú: görnyedt, nehéz gólem, hátán üllővel, láncokkal, dugattyús alkarral, öklével a földre támaszkodik
+        const mc = (c0, c1) => (t, an, c) => c.copy(c0).lerp(c1, 0.5 + 0.5 * Math.sin(an)).multiplyScalar(0.9 + 0.14 * Math.cos(an * 3));
+        const leg = s => G(s * 1.0, 1.9, -0.3, () => { cyl(0.6, 0.75, 1.5, 0, -1.5, 0, iron); cyl(0.78, 0.78, 0.2, 0, -0.9, 0, gold); sph(0.7, 0, 0.05, 0, brzD); MB(1.3, 0.45, 1.7, 0, -1.9, 0.25, iron, { taper: 0.8 }) });
+        u.legL = leg(-1); u.legR = leg(1);
+        u.body = loft([[0, 1.7, -0.55, 1.1, 0.95], [0, 3.0, -0.1, 1.7, 1.35], [0, 4.1, 0.5, 1.9, 1.4], [0, 4.9, 1.1, 1.3, 1.0], [0, 5.2, 1.45, 0.5, 0.45]], 18, 18, mc(brz, brzD), M.metal, { ur: 5, vr: 0.5 });
+        for (const [y, z, R, q] of [[2.35, -0.3, 1.5, 0.35], [3.5, 0.2, 1.88, 0.45], [4.5, 0.82, 1.68, 0.6]]) { tor(R, 0.11, 0, y, z, iron, { ts: 26, rs: 6, flat: 1, r: [q, 0, 0] }).scale.z = 0.76; for (let i = 0; i < 14; i++) { const a = i / 14 * PI * 2; sph(0.08, Math.cos(a) * (R + 0.1), y - Math.sin(a) * Math.sin(q) * R * 0.74, z + Math.sin(a) * Math.cos(q) * R * 0.74, gold, { ws: 6, hs: 4 }) } }
+        for (let i = 0; i < 4; i++) MB(1.1 - i * 0.12, 0.16, 0.7, 0, 2.3 + i * 0.75, -1.5 + i * 0.52, iron, { r: [0.5, 0, 0] });
+        MB(1.5, 1.3, 0.3, 0, 2.4, 1.02, iron, { r: [-0.45, 0, 0] }); u.core = gl(new T.PlaneGeometry(1.1, 0.95), CORE, 0, 3.05, 1.02, { r: [-0.45, 0, 0] }); for (let i = -2; i <= 2; i++) MB(0.08, 1.1, 0.08, i * 0.24, 2.52, 1.2, iron, { r: [-0.45, 0, 0] });
+        for (const s of [-1, 1]) gl(box(0.07, 1.5, 0.07), CORE, s * 1.55, 3.3, 0.75, { r: [-0.5, 0, s * 0.25] });
+        G(0, 4.55, -0.75, () => { MB(1.7, 0.5, 1.15, 0, 0, 0, iron); MB(0.95, 0.7, 0.75, 0, 0.5, 0, iron); MB(2.5, 0.62, 1.25, 0, 1.2, 0, ironL); cone(0.5, 1.4, 1.25, 1.51, 0, ironL, { dir: [1, 0, 0], S: 10 }); MB(0.5, 0.3, 1.25, -1.5, 1.2, 0, ironL, { taper: 0.8 }) }, [0.45, 0, 0]);
+        for (let i = 0; i < 11; i++) { const t = i / 10, x = -1.55 + t * 3.0, y = 5.0 - t * 2.3, z = 1.05 + Math.sin(t * PI) * 0.55; tor(0.17, 0.05, x, y, z, iron, { ts: 10, rs: 5 }).rotation.set(i % 2 ? 0 : PI / 2, 0, 0.65) }
+        const arm = s => G(s * 2.25, 4.55, 0.75, () => { sph(0.98, 0, 0, 0, brz); tor(0.98, 0.08, 0, 0, 0, gold, { ts: 22, flat: 1 }); cyl(0.42, 0.5, 1.3, s * 0.1, -1.55, 0.1, iron); sph(0.56, s * 0.12, -1.65, 0.15, gold);
+          cyl(0.8, 0.68, 2.0, s * 0.2, -3.75, 0.5, brz, { S: 16 }); for (const y of [-3.6, -2.05]) cyl(0.84, 0.84, 0.2, s * 0.2, y, 0.5, brzD, { S: 16 }); for (const q of [-1, 1]) cyl(0.09, 0.09, 1.7, s * 0.2 + q * 0.55, -3.3, 1.12, gold, { S: 6 });
+          MB(1.35, 0.85, 1.35, s * 0.2, -4.5, 0.55, iron); for (let i = -1; i <= 1; i++) MB(0.34, 0.3, 0.2, s * 0.2 + i * 0.42, -4.4, 1.25, ironL) });
+        u.armL = arm(-1); u.armR = arm(1);
+        u.head = G(0, 4.75, 1.6, () => { MB(0.95, 0.85, 0.85, 0, 0, 0, iron, { taper: 0.85 }); gl(box(0.62, 0.13, 0.08), CORE, 0, 0.5, 0.41); for (let i = -2; i <= 2; i++) MB(0.06, 0.3, 0.06, i * 0.13, 0.05, 0.43, ironL); for (const s of [-1, 1]) cyl(0.12, 0.12, 0.3, s * 0.47, 0.45, 0, gold, { dir: [s, 0, 0], S: 8 }) });
+        cyl(0.24, 0.3, 1.5, -0.95, 4.9, 0.1, iron, { dir: [-0.2, 1, -0.2] }); gl(new T.CircleGeometry(0.2, 10), CORE, -1.25, 6.38, -0.2, { r: [-PI / 2, 0, 0] }) }
+    });
+    return finish(g, u) }
+  return { jeg, ko, nap };
+})();
+// ---- v98 bekötés: a három óriás boss a választott (A) alakkal ----
+{ // a mozgó részek (fej, karok, lábak) külön csoportok maradnak, minden más anyagonként egy hálóvá olvad; a body és a core hivatkozást átállítja
+  const mrg = g => { const u = g.userData, keep = [u.head, u.armL, u.armR, u.legL, u.legR], fix = map => { for (const n of ['body', 'core']) if (u[n] && map.has(u[n])) u[n] = map.get(u[n]) }; for (const k of keep) k.userData.keep = 1; fix(mergeStatic(g)); for (const k of keep) fix(mergeStatic(k)); return g };
+  // járás és állás: a meglévő userData.anim(t, mozog) kampón; o = { f: lépésütem, leg: lábkilengés, arm: a kar a lábhoz képest, armR: a jobb kar alaphelyzete }
+  const walk = (g, o) => { const u = g.userData, ph = Math.random() * 6, a0 = o.armR || 0; let k = 0;
+    u.anim = (t, mv) => { k += ((mv ? 1 : 0) - k) * 0.12; const s = Math.sin(t * o.f + ph) * o.leg * k, br = Math.sin(t * 1.3 + ph);
+      u.legL.rotation.x = s; u.legR.rotation.x = -s; u.armL.rotation.x = -s * o.arm + br * 0.03; u.armR.rotation.x = a0 + s * o.arm + br * 0.05; u.armL.rotation.z = -br * 0.025; u.armR.rotation.z = br * 0.025; u.head.rotation.y = Math.sin(t * 0.5 + ph) * 0.2 * (1 - k) } };
+  const mk = (fn, sc, o) => () => { const g = fn('A'); mrg(g); if (sc !== 1) g.scale.setScalar(sc); walk(g, o); return g };
+  // csere: az új építő a régi után fut (a régi ugyanannyit fogyaszt a véletlen-sorozatokból, mint eddig), és a már a világban álló példányok hálóját is kicseréli
+  const swap = (kind, mkf) => { monPick(kind); const d = MON[kind], old = d.build; d.build = function () { old.apply(this, arguments); return mkf() };
+    for (const o of monsters) if (o.kind === kind) { const a = o.mesh, g = mkf(); g.position.copy(a.position); g.rotation.y = a.rotation.y; g.visible = a.visible; if (a.parent) a.parent.remove(a); scene.add(g); o.mesh = g; o.hit = g.userData.body || g.children[0] } };
+  swap('jegorias', mk(ORI3.jeg, 1, { f: 4.6, leg: 0.42, arm: 0.6 }));          // Gleccser-óriás
+  swap('kokolosszus', mk(ORI3.ko, 1.25, { f: 3.2, leg: 0.34, arm: 0.55 }));    // Sziklaóriás (a régi koronás szobor magasságára nagyítva)
+  swap('napkovacs', mk(ORI3.nap, 1, { f: 3.6, leg: 0.3, arm: 0.5, armR: -0.12 })); // Kohógólem: az izzó részei közös anyagot használnak (userData.core), a kohók kioltásával együtt sötétülnek el
+}
 // ================= v91: a helyi mentés újratöltése, miután minden modul felvette a saját tárgyait
 // A korai applySave(localD) a késői modulok (pl. Hajnalföld) előtt fut, és eldobja a még ismeretlen tárgyakat
 // (táska, bank, felszerelés), megbízást és háziállatot; utána a csonka állapot visszamentődött. Itt már minden
