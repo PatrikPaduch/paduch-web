@@ -11081,7 +11081,7 @@ window.MEL3 = (() => {
 })();
 // Karamja v96 próba (VR4): Mélykapu törpekapuja és a Jégtrón jégpalotája, három-három változatban. Csak THREE kell; nem fogyaszt a játék rnd()/kr() sorozatából.
 // mely(v, opt) -> { facade(g) }  (a homlokzat helyi +z felé néz, az alja y=0, a nyílás fél szélessége legalább 5)
-// jeg(v)       -> { wall(g), tower(g,h), gate(g), hall(g), door(g) }  (helyi x a fal mentén, +z kifelé)
+// jeg(v)       -> { wall(g), tower(g,h), gate(g), hall(g), fill(g,hossz,pillér), door(g) }  (helyi x a fal mentén, +z kifelé)
 window.VR4 = (() => {
   const T = THREE, PI = Math.PI, UU = 4;
   const hex = c => '#' + (c & 0xffffff).toString(16).padStart(6, '0');
@@ -11165,12 +11165,12 @@ window.VR4 = (() => {
     const icicles = (Lw, y, z, n, len = 1.3) => { for (let i = 0; i < n; i++) { const h = len * (0.5 + Rn() * 0.9); Co(0.13 + Rn() * 0.08, h, GL2, -Lw / 2 + (i + 0.3 + Rn() * 0.4) * Lw / n, y - h, z, 5, { rx: PI, ns: 1 }) } };
     const merl = (Lw, y, z, pointed) => { B(Lw, 0.8, 0.6, ICE, 0, y, z); const m = Math.round(Lw / 2.3); for (let i = 0; i < m; i++) { const x = -Lw / 2 + (i + 0.5) * Lw / m; B(1.25, 1.0, 0.6, ICE, x, y + 0.8, z, pointed ? { taper: 0.25, taperZ: 0.6 } : {}); if (!pointed) B(1.45, 0.3, 0.8, SNOW, x, y + 1.8, z) } };
     const win = (x, y, z, w, h, M = GLW) => { const sh = new T.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(w / 2, h * 0.6); sh.quadraticCurveTo(w / 2, h * 0.86, 0, h); sh.quadraticCurveTo(-w / 2, h * 0.86, -w / 2, h * 0.6); sh.closePath(); fin(new T.ShapeGeometry(sh), M, x, y, z, { ns: 1 }) };
-    const wallOf = (Lw, H, hall) => {
+    const wallOf = (Lw, H, hall, pil = -1) => { // pil: a végpillér helye a C változatnál (-1 bal vég, 1 jobb vég, 0 nincs)
       if (v === 'A') { B(Lw, 2.4, 2.6, CRY, 0, -0.6, 0, { col: cB, kb: 0.6, kt: 1 }); const n = hall ? 5 : 6; for (let i = 0; i < n; i++) { const r = 0.95 + Rn() * 0.45, h = H * (0.75 + Rn() * 0.55); prism(r, h, 1.4 + Rn() * 1.6, CRY, -Lw / 2 + (i + 0.5) * Lw / n + (Rn() - 0.5) * 0.5, -0.4, (Rn() - 0.5) * 0.7, { lean: [(Rn() - 0.5) * 0.22, (Rn() - 0.5) * 0.16], ry: Rn() * 1, col: i % 3 === 0 ? cB : i % 3 === 1 ? cA : cC }) } for (let i = 0; i < 3; i++)prism(0.45, 1.6 + Rn() * 1.2, 0.8, CRY, -Lw / 2 + Rn() * Lw, 0, 1.3 + Rn() * 0.4, { lean: [(Rn() - 0.5) * 0.5, 0.35], col: cC }) }
       else if (v === 'B') { B(Lw, 2.0, 2.4, ICE, 0, -0.6, 0, { kb: 0.6, kt: 0.85, flare: 0.4 }); B(Lw, H - 1.4, 2.4, ICE, 0, 1.4, 0, { kb: 0.85, kt: 1 }); B(Lw, 0.3, 0.4, SNOW, 0, 1.3, 1.3); B(Lw, 0.4, 0.9, SNOW, 0, H - 0.4, 1.4); icicles(Lw, H - 0.4, 1.75, 9); merl(Lw, H, 1.3, hall); B(Lw, 0.5, 0.3, ICE, 0, H, -1.05);
         B(0.7, 1.9, 0.12, DEEP, 0, H * 0.42, 1.22); B(0.22, 1.5, 0.14, GLW, 0, H * 0.42 + 0.2, 1.24, { ns: 1 }); B(1.5, H + 0.6, 0.9, ICE, -Lw / 2 + 0.1, -0.6, 1.4, { kb: 0.6, taper: 0.8, taperZ: 0.5 }); const sn = Sp(1, SNOW, 0, -0.1, 2.0, { ns: 1 }); sn.scale.set(Lw * 0.42, 0.5, 1.0) }
-      else { B(Lw, H + 0.6, 1.4, SMO, 0, -0.6, 0, { kb: 0.7, kt: 1.05 }); B(Lw, 0.14, 0.1, GLW, 0, H * 0.2, 0.72, { ns: 1 }); B(Lw, 0.1, 0.1, GLW, 0, H * 0.86, 0.72, { ns: 1 }); const nw = hall ? 2 : 3; for (let i = 0; i < nw; i++)win(-Lw / 2 + (i + 0.5) * Lw / nw, H * 0.28, 0.72, hall ? 2.2 : 1.4, H * 0.5);
-        for (let i = 0; i < 7; i++) { const t = Math.abs(i - 3) / 3, h = (hall ? 4.2 : 3.0) * (1 - t * 0.62); Co(0.34, h, SMO, -Lw / 2 + (i + 0.5) * Lw / 7, H, 0, 6, { kb: 0.9, kt: 1.3 }) } B(0.6, H + 1.6, 1.7, SMO, -Lw / 2 + 0.1, -0.6, 0, { kb: 0.7, taper: 0.5 }); Sp(0.3, GLW, -Lw / 2 + 0.1, H + 1.5, 0, { ns: 1 }) } };
+      else { B(Lw, H + 0.6, 1.4, SMO, 0, -0.6, 0, { kb: 0.7, kt: 1.05 }); B(Lw, 0.14, 0.1, GLW, 0, H * 0.2, 0.72, { ns: 1 }); B(Lw, 0.1, 0.1, GLW, 0, H * 0.86, 0.72, { ns: 1 }); const nw = Math.max(1, Math.round(Lw / (hall ? 4.8 : 3.07))); for (let i = 0; i < nw; i++)win(-Lw / 2 + (i + 0.5) * Lw / nw, H * 0.28, 0.72, hall ? 2.2 : 1.4, H * 0.5);
+        for (let i = 0; i < 7; i++) { const t = Math.abs(i - 3) / 3, h = (hall ? 4.2 : 3.0) * (1 - t * 0.62); Co(0.34, h, SMO, -Lw / 2 + (i + 0.5) * Lw / 7, H, 0, 6, { kb: 0.9, kt: 1.3 }) } if (pil) { B(0.6, H + 1.6, 1.7, SMO, pil * (Lw / 2 - 0.1), -0.6, 0, { kb: 0.7, taper: 0.5 }); Sp(0.3, GLW, pil * (Lw / 2 - 0.1), H + 1.5, 0, { ns: 1 }) } } };
     const towerOf = (h, r0 = 1) => {
       if (v === 'A') { prism(2.9 * r0, h * 0.6, h * 0.5, CRY, 0, -0.5, 0, { col: cA, top: 0.7 }); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + 0.4, hh = h * (0.3 + Rn() * 0.3); prism((1.0 + Rn() * 0.5) * r0, hh, hh * 0.5, CRY, Math.cos(a) * 2.5 * r0, -0.5, Math.sin(a) * 2.5 * r0, { lean: [Math.cos(a) * (0.2 + Rn() * 0.2), Math.sin(a) * (0.2 + Rn() * 0.2)], col: i % 2 ? cB : cC }) } const gm = fin(new T.OctahedronGeometry(0.6 * r0, 0), GLW, 0, h * 1.1 + 1.4, 0, { ns: 1 }); gm.scale.y = 1.6 }
       else if (v === 'B') { const r = 2.7 * r0, hb = h * 0.55; Cy(r + 0.1, r + 0.8, 2.2, ICE, 0, -0.6, 0, 14, { kb: 0.6, kt: 0.85 }); Cy(r, r + 0.1, hb - 1.6, ICE, 0, 1.6, 0, 14, { kb: 0.85, kt: 1 }); Cy(r + 0.7, r, 0.9, ICE, 0, hb - 0.9, 0, 14, { kb: 0.7 }); Cy(r + 0.75, r + 0.75, 0.3, SNOW, 0, hb, 0, 14); for (let i = 0; i < 14; i += 2) { const a = (i + 0.5) / 14 * PI * 2; B(1.2, 1.0, 0.55, ICE, Math.cos(a) * (r + 0.45), hb + 0.3, Math.sin(a) * (r + 0.45), { ry: PI / 2 - a }); B(1.36, 0.26, 0.7, SNOW, Math.cos(a) * (r + 0.45), hb + 1.3, Math.sin(a) * (r + 0.45), { ry: PI / 2 - a }) }
@@ -11184,7 +11184,7 @@ window.VR4 = (() => {
       else if (v === 'B') { const sh = new T.Shape(); sh.moveTo(-4.6, 5.5); sh.lineTo(-4.6, 12.6); sh.lineTo(4.6, 12.6); sh.lineTo(4.6, 5.5); sh.lineTo(3.7, 5.5); sh.quadraticCurveTo(3.7, 9.4, 0, 11.2); sh.quadraticCurveTo(-3.7, 9.4, -3.7, 5.5); sh.closePath(); const eg = new T.ExtrudeGeometry(sh, { depth: 2.2, bevelEnabled: false, curveSegments: 8 }); eg.translate(0, 0, -1.1); const uv = eg.attributes.uv; for (let i = 0; i < uv.count; i++)uv.setXY(i, uv.getX(i) / UU, uv.getY(i) / UU); fin(eg, ICE, 0, 0, 0, { kb: 0.8 });
         sub(0, 0, 1.1, () => merl(9.2, 12.6, 0, false)); B(9.6, 0.4, 2.8, SNOW, 0, 12.3, 0); for (let i = 0; i < 9; i++) { const x = -3.2 + i * 0.8, top = 5.5 + (1 - Math.pow(Math.abs(x) / 3.7, 2)) * 5.2, hh = 1.6 + (i % 3) * 0.9; Co(0.16, hh, GL2, x, top - hh, 0.3, 5, { rx: PI, ns: 1 }) } for (let i = 0; i < 3; i++) B(0.16, 2.0, 0.1, GLW, 0, 11.4, 1.16, { rz: i * PI / 3, ns: 1 }) }
       else { const ar = tor(6.0, 0.45, SMO, 0, 8.5, 0, { arc: PI, ts: 20, rs: 6, kb: 0.9, kt: 1.25 }); ar.scale.y = 1.55; const a2 = tor(6.0, 0.12, GLW, 0, 8.5, 0.5, { arc: PI, ts: 20, rs: 4, ns: 1 }); a2.scale.y = 1.55; const st = fin(new T.OctahedronGeometry(0.9, 0), GLW, 0, 19.2, 0, { ns: 1 }); st.scale.y = 1.7; Co(0.5, 3.2, SMO, 0, 17.6, 0, 6, { kb: 1, kt: 1.3 }); for (const s of [-1, 1]) for (let i = 1; i < 4; i++) { const a = PI / 2 - s * i * 0.36; B(0.06, 1.2 + i * 0.5, 0.06, GLW, Math.cos(a) * 6.0, 8.5 + Math.sin(a) * 9.3 - 1.4 - i * 0.5, 0, { ns: 1 }); Sp(0.16, GLW, Math.cos(a) * 6.0, 8.5 + Math.sin(a) * 9.3 - 1.5 - i * 0.5, 0, { ns: 1 }) } } });
-    return { wall: g => into(g, () => wallOf(9.2, 6.6, false)), tower: (g, h) => into(g, () => towerOf(h)), gate, hall: g => into(g, () => wallOf(9.6, 8.6, true)), door: g => into(g, () => towerOf(12, 0.5)) } }
+    return { wall: g => into(g, () => wallOf(9.2, 6.6, false)), tower: (g, h) => into(g, () => towerOf(h)), gate, hall: g => into(g, () => wallOf(9.6, 8.6, true)), fill: (g, Lw, pil) => into(g, () => wallOf(Lw, 8.6, true, pil)), door: g => into(g, () => towerOf(12, 0.5)) } }
   return { mely, jeg };
 })();
 // ---- v96 bekötés: szörnyek ----
@@ -11238,7 +11238,12 @@ window.VR4 = (() => {
     for (let k = 0; k < 8; k++) out.put(F.tower(new THREE.Group(), 15 + ((k * 7) % 4) * 2.4), k / 8 * 6.283 + Math.PI / 8, 0.09); out.end();
     const hall = ring(18, 12, 4, F.hall(new THREE.Group()), 0.3, 13.5); hall.end();
     const gt = F.gate(new THREE.Group()); gt.position.set(WX, y0, JZ + 34); done(gt, occT(34, Math.PI / 2, 0.24, y0 + 13));
-    const dr = new THREE.Group(); for (const s of [-1, 1]) { const k = F.door(new THREE.Group()); k.position.set(s * 4.6, 0, 17.8); dr.add(k) } dr.position.set(WX, y0, JZ); done(dr, 0) } }
+    const dr = new THREE.Group(); for (const s of [-1, 1]) { const k = F.door(new THREE.Group()); k.position.set(s * 4.6, 0, 17.8); dr.add(k) } dr.position.set(WX, y0, JZ); done(dr, 0);
+    // v97: a trónterem bejárata mellett kétoldalt rés volt a fal vége (±9,3; 16,1) és az ajtótorony (±4,6; 17,8) között, ott a küldetés jégkapuját meg lehetett kerülni.
+    // Falpótlás a két pont közé ütközővel; az ajtótornyok is ütközőt kaptak (a nyitott kapu szabad szélessége így ±3,5).
+    for (const s of [-1, 1]) { const ex = s * 9.33, ez = 16.12, tx = s * 4.6, tz = 17.8, L = Math.hypot(ex - tx, ez - tz) + 0.5, th = s * Math.atan2(tz - ez, Math.abs(ex - tx)), cx = (ex + tx) / 2, cz = (ez + tz) / 2;
+      const k = F.fill(new THREE.Group(), L, s > 0 ? 1 : 0); k.rotation.y = th; k.position.set(WX + cx, y0, JZ + cz); done(k, occT(Math.hypot(cx, cz), Math.atan2(cz, cx), 0.15, y0 + 13.5));
+      colAdd(WX + cx, JZ + cz, L / 2, 0.8, th, 'trontermfal'); colAdd(WX + tx, JZ + tz, 1.1, 1.1, 0, 'trontermfal') } } }
 // ================= v91: a helyi mentés újratöltése, miután minden modul felvette a saját tárgyait
 // A korai applySave(localD) a késői modulok (pl. Hajnalföld) előtt fut, és eldobja a még ismeretlen tárgyakat
 // (táska, bank, felszerelés), megbízást és háziállatot; utána a csonka állapot visszamentődött. Itt már minden
