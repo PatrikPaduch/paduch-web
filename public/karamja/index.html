@@ -11822,6 +11822,255 @@ const TEL = (() => { const k = ORI3.kit(), L = ORI3.lin, { M, G, into, put, rock
     prop('jars', X + 17.5, Z - 1.5, 0.4, 0.8); prop('barrel', X + 23.3, Z + 9.6, 0, 0.5); prop('cart', X + 13.5, Z + 2.5, 1.9); TEL.end(); }
 }
 { const Lm = []; scene.traverse(o => { if (o.isMesh && o.renderOrder === 1 && o.material && o.material.polygonOffset && o.material.depthWrite === false && o.position.x === HJX && o.position.z === 0) Lm.push(o) }); for (const m of Lm) { m.geometry.computeBoundingSphere(); const c = m.geometry.boundingSphere.center; hChunkAt(HJX + c.x, c.z).g.add(m) } }
+// ================= v105: Koronaföld: a rejtve maradt talajmatricák és a mindenhol kirajzolt szórt növényzet javítása (KTEL), Halászrév kikötője (rakpart, raktárak, daru, halpiac, piactér).
+// Újraépítés: terv/v105/build.py
+// ---- KTEL: Koronaföld segédek a v105+ helyszínekhez (a TEL készletre épül; minden koordináta világkoordináta) ----
+const KTEL = (() => { const isDec = o => o.isMesh && o.renderOrder === 1 && o.material && o.material.polygonOffset && o.material.depthWrite === false;
+  // RÉGI HIBA: a SZEP2.decalW hálója mindig (KX,0,0)-n áll, ezért a kPlace mind a kontinens közepének darabjához tette; a távoli településeken (Halászrév, Búzavölgy) sosem látszott
+  const rehome = () => { const Lm = []; scene.traverse(o => { if (isDec(o) && o.position.x === KX && o.position.z === 0) Lm.push(o) }); for (const m of Lm) { m.geometry.computeBoundingSphere(); const c = m.geometry.boundingSphere.center; kChunkAt(KX + c.x, c.z).g.add(m) } return Lm.length };
+  const dropDec = (wx, wz, r) => { const Lm = []; scene.traverse(o => { if (isDec(o) && o.position.x === KX) { o.geometry.computeBoundingSphere(); const c = o.geometry.boundingSphere.center; if (Math.hypot(KX + c.x - wx, c.z - wz) < r) Lm.push(o) } }); for (const m of Lm) { m.parent.remove(m); m.geometry.dispose() } return Lm.length };
+  // RÉGI HIBA: a SZEP/SZEP2 példányosított növényzete (95 háló) zóna nélkül a gyökérben maradt, ezért MINDEN zónában kirajzolódott; most a saját zónája / terepdarabja csoportjába kerül
+  const scat = []; { const m4 = new THREE.Matrix4(), v = new THREE.Vector3(); for (const o of scene.children.slice()) { if (!o.isInstancedMesh || o.userData.zone != null || o.frustumCulled !== false || !o.count) continue; let sx = 0, sz = 0; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); v.setFromMatrixPosition(m4); sx += v.x; sz += v.z }
+      const wx = sx / o.count + o.position.x, wz = sz / o.count + o.position.z, zn = zoneOf(wx); if (!zoneGroups[zn]) continue; o.userData.zone = zn; o.userData.scat = [wx, wz]; (zn === 12 ? kChunkAt(wx, wz).g : zn === 14 ? hChunkAt(wx, wz).g : zoneGroups[zn]).add(o); scat.push(o) } }
+  // a szórt növényzet eltüntetése ott, ahová burkolat vagy épület kerül: pred(x, z) a (wx, wz) középponthoz viszonyítva
+  const cull = (wx, wz, r, pred) => { const m4 = new THREE.Matrix4(), v = new THREE.Vector3(), z0 = new THREE.Matrix4().makeScale(0, 0, 0); let n = 0; for (const o of scat) { const [sx, sz] = o.userData.scat; if (Math.hypot(sx - wx, sz - wz) > r) continue; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); v.setFromMatrixPosition(m4); if (pred(v.x + o.position.x - wx, v.z - wz)) { o.setMatrixAt(i, z0); n++ } } o.instanceMatrix.needsUpdate = true } return n };
+  // puha szélű, terepet követő burkolat egy téglalapon belül; rögtön a saját közepének terepdarabjához kerül
+  const dec = (inside, cx, cz, x0, z0, x1, z1, t, sc, col = 0xffffff, step = 0.5, dy = 0.08) => { const idx = new Map(), pos = [], uv = [], cl = [], ind = []; const ins = (x, z) => inside(x, z) && height(cx + x, cz + z) > 0.35;
+    const A = (x, z) => { let k = 0; for (const [a, b] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35], [0, 0]]) if (ins(x + a, z + b)) k++; return k / 5 };
+    const V = (x, z) => { const key = x + ',' + z; let i = idx.get(key); if (i == null) { i = pos.length / 3; idx.set(key, i); const wx = cx + x, wz = cz + z, fy = floorAt(wx, wz); pos.push(wx - KX, Math.max(height(wx, wz), fy != null ? fy : -9) + dy, wz); uv.push(wx / sc, wz / sc); cl.push(1, 1, 1, A(x, z)) } return i };
+    for (let x = x0; x < x1; x += step) for (let z = z0; z < z1; z += step) { if (!(ins(x + step / 2, z + step / 2) || ins(x, z) || ins(x + step, z) || ins(x, z + step) || ins(x + step, z + step))) continue; const a = V(x, z), b = V(x + step, z), c = V(x + step, z + step), d = V(x, z + step); ind.push(a, d, b, b, d, c) }
+    if (!ind.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 4)); g.setIndex(ind); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: TEL.L(col), map: t, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.position.x = KX; m.receiveShadow = true; m.renderOrder = 1; kChunkAt(cx + (x0 + x1) / 2, cz + (z0 + z1) / 2).g.add(m); return m };
+  const segs = P => (x, z, w = 1.1) => P.some(p => TEL.segD(x, z, p[0], p[1], p[2], p[3]) < w);
+  // burkolt terület bejegyzése: a szórt növényzet rögtön eltűnik róla, az Ultra szint később (terepdarabonként) keletkező aljnövényzete pedig a keletkezésekor
+  const paved = [], pave = (wx, wz, r, pred) => { paved.push([wx, wz, r, pred]); return cull(wx, wz, r + 60, pred) };
+  { const _clut = gfxClutterChunk, m4 = new THREE.Matrix4(), v = new THREE.Vector3(), z0 = new THREE.Matrix4().makeScale(0, 0, 0);
+    gfxClutterChunk = function (c) { const had = c.clut; _clut(c); if (had || !c.clut) return; const Lp = paved.filter(p => p[0] - KX > c.x0 - p[2] && p[0] - KX < c.x0 + KCH + p[2] && p[1] > c.z0 - p[2] && p[1] < c.z0 + KCH + p[2]); if (!Lp.length) return;
+      for (const im of c.clut.children) { if (!im.isInstancedMesh) continue; let ch = false; for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m4); v.setFromMatrixPosition(m4); for (const p of Lp) { const x = v.x - p[0], z = v.z - p[1]; if (x * x + z * z < p[2] * p[2] && p[3](x, z)) { im.setMatrixAt(i, z0); ch = true; break } } } if (ch) im.instanceMatrix.needsUpdate = true } } }
+  // névtáblás fakapu az utak végére (két oszlop, keresztgerenda, kétoldalas tábla, két lámpás)
+  const arch = text => () => { const { block, cyl, gl, put, tor } = TEL.k, M = TEL.k.M, { wood, C } = TEL, SD = C.sd, IR = C.ir, WDD = TEL.L(0x4a3420), PI = Math.PI; for (const s of [-1, 1]) { block(0.75, 0.5, 0.75, s * 2.8, 0, 0, SD); cyl(0.17, 0.21, 4.5, s * 2.8, 0.5, 0, WDD, { mat: M.plain, S: 8 }); cyl(0.03, 0.03, 0.6, s * 2.0, 3.0, 0, IR, { S: 4 }); gl(new THREE.OctahedronGeometry(0.17, 0), TEL.AMB, s * 2.0, 2.85, 0) }
+    wood(6.6, 0.24, 0.24, 0, 4.6, 0, { c: WDD }); wood(5.4, 0.16, 0.16, 0, 3.55, 0, { c: WDD }); const sm = TEL.sign(text); put(new THREE.PlaneGeometry(4.3, 0.95), sm, 0, 4.15, 0.03, { ns: 1 }); put(new THREE.PlaneGeometry(4.3, 0.95), sm, 0, 4.15, -0.03, { ns: 1, r: [0, PI, 0] });
+    tor(0.3, 0.05, 0, 5.15, 0, IR); cyl(0.04, 0.05, 0.5, 0, 4.82, 0, IR, { S: 5 }) };
+  // sín egy darabja (1,2 hosszú, z irányban): két sínszál és egy talpfa; a terepet darabonként követi
+  const rail = () => { const { C, wood, met } = TEL; for (const s of [-1, 1]) met(0.09, 0.1, 1.24, s * 0.5, 0.06, 0, C.ir); wood(1.5, 0.08, 0.24, 0, 0, 0, { c: TEL.L(0x4a3420) }) };
+  return { rehome, dropDec, cull, dec, segs, scat, pave, arch, rail } })();
+// ---- v105: Halászrév kikötője: kőrakpart szegéllyel és kikötőbakokkal, macskaköves piactér és utca, két raktár, daru, halpiac, hálószárítók, partra húzott csónakok, horgony-emlékmű, lámpások, névtáblás kapu ----
+{ const X = KX + KR.port.x, Z = KR.port.z, { B, at, prop, light, wood, met, C, L } = TEL, { M, block, cyl, cone, sph, tor, gl, put, G } = TEL.k, PI = Math.PI;
+  const FP = [], A = (x, z, ry, f, o = {}) => { FP.push([x, z, (o.col ? Math.max(o.col[0], o.col[1]) : 0.6) + 0.7]); return at(X + x, Z + z, ry, f, o) }, Pr = (n, x, z, ry = 0, col = 0.6) => { FP.push([x, z, 1.3]); return prop(n, X + x, Z + z, ry, col) };
+  const SH = {}, shore = x => { let z = -50; while (height(X + x, Z + z) > 0.45 && z > -110) z -= 0.25; return z }, sz = x => { const i = Math.floor(x / 2), f = x / 2 - i, g = j => SH[j] != null ? SH[j] : (SH[j] = shore(j * 2)); return g(i) * (1 - f) + g(i + 1) * f };
+  // ---- talaj: kőlapos rakpart, macskaköves utca és piactér, döngölt ösvények az ajtóktól és az utak végétől ----
+  const inQuay = (x, z) => x > -21 && x < 45 && z < -56.5 && z > sz(x) + 0.9, inStreet = (x, z) => x > 15 && x < 19.2 && z >= -56.5 && z < -20, inMarket = (x, z) => ((x - 10) / 15) ** 2 + ((z + 12) / 10) ** 2 < 1;
+  const onPath = KTEL.segs([[0, 65, 3, 30], [3, 30, 5, 8], [5, 8, 7, -3], [-20, 33, -13, 12], [-13, 12, -15, -4], [-15, -4, -5, -11], [-60, -25, -28, -28.5], [-28, -28.5, -5, -14], [-5.5, 12, -13, 12], [-7, 33.5, -3, 36.5], [-3, 36.5, 2.6, 34], [-28, 22.5, -27, 25.5], [-27, 25.5, -18.5, 28.5],
+    [22, 20.5, 22, 23.5], [22, 23.5, 4, 22], [43, 13.5, 26, -6], [40, -11, 25, -12], [29, -26.5, 19, -24], [9, -36.5, 9, -22], [-22, -33, -3, -13], [-35, -18.5, -5, -12], [-46, -1, -5, -11]]);
+  KTEL.dropDec(X, Z, 30);
+  KTEL.dec(inQuay, X, Z, -22, -84, 46, -56, TEL.slab(), 5, 0xd8d2c8);
+  KTEL.dec((x, z) => inStreet(x, z) || inMarket(x, z), X, Z, -6, -58, 26, -1, SZEP.T.cob, 4, 0xd8d0c4);
+  KTEL.dec((x, z) => onPath(x, z) && !inMarket(x, z) && !inStreet(x, z) && !inQuay(x, z), X, Z, -62, -40, 48, 67, SZEP.T.dirt, 5, 0xe0d0c0);
+  const WD = L(0x7a5632), WDD = L(0x4a3420), SLT = L(0x4a5868), ST = C.st, SD = C.sd, IR = C.ir, RP = C.rope, SIL = L(0xb8c4cc), BLU = L(0x6a8aa0);
+  // ---- építők ----
+  const warehouse = (w, d, h, roofC) => () => { const gh = d * 0.42, ang = Math.atan2(gh, d / 2), sl = Math.hypot(gh, d / 2) + 0.6, y0 = 0.7;
+    block(w + 0.5, y0, d + 0.5, 0, 0, 0, SD); block(w, h, d, 0, y0, 0, WD, { mat: M.plain }); block(w, gh, d, 0, y0 + h, 0, WD, { mat: M.plain, taper: 1, taperZ: 0.02 });
+    for (const s of [-1, 1]) block(w + 0.9, 0.16, sl, 0, y0 + h + gh / 2 - 0.02, s * (d / 4 + 0.1), roofC, { mat: M.plain, r: [s * ang, 0, 0] });
+    wood(w + 1.0, 0.22, 0.32, 0, y0 + h + gh - 0.04, 0, { c: WDD });
+    for (const a of [-1, 1]) for (const b of [-1, 1]) wood(0.3, h, 0.3, a * (w / 2), y0, b * (d / 2), { c: WDD });
+    const n = Math.round(w / 1.1); for (let i = 1; i < n; i++) for (const b of [-1, 1]) wood(0.08, h, 0.06, -w / 2 + i * w / n, y0, b * (d / 2 + 0.02), { c: WDD });
+    for (const b of [-1, 1]) wood(w + 0.1, 0.2, 0.1, 0, y0 + h - 0.12, b * (d / 2 + 0.04), { c: WDD });
+    // oromfalak: függőleges lécek, vízszintes gerenda, andráskereszt
+    for (const a of [-1, 1]) { const m = Math.round(d / 1.1); for (let i = 1; i < m; i++) wood(0.06, h, 0.08, a * (w / 2 + 0.02), y0, -d / 2 + i * d / m, { c: WDD }); wood(0.1, 0.2, d + 0.1, a * (w / 2 + 0.04), y0 + h - 0.12, 0, { c: WDD }); wood(0.1, 0.16, 0.16, a * (w / 2 + 0.05), y0 + h, 0, { c: WDD }).scale.y = gh / 0.16 * 0.92;
+      for (const q of [-1, 1]) wood(0.08, 0.14, Math.hypot(d / 2, gh) * 0.72, a * (w / 2 + 0.05), y0 + h + 0.05, q * d * 0.18, { c: WDD, r: [q * ang, 0, 0] }) }
+    // kétszárnyú kapu, fölötte emelőgerenda csigával és lógó ládával; zsalus ablakok; lépcső
+    for (const a of [-1, 1]) { wood(1.25, 2.5, 0.1, a * 0.66, y0, d / 2 + 0.05, { c: L(0x5a3c22) }); for (const y of [0.6, 1.9]) met(1.2, 0.08, 0.04, a * 0.66, y0 + y, d / 2 + 0.11, IR) }
+    wood(0.2, 0.2, 1.7, 0, y0 + h + gh * 0.5, d / 2 + 0.75, { c: WDD }); cyl(0.025, 0.025, 1.3, 0, y0 + h + gh * 0.5 - 1.3, d / 2 + 1.4, RP, { mat: M.plain, S: 4 }); wood(0.7, 0.6, 0.7, 0, y0 + h + gh * 0.5 - 1.9, d / 2 + 1.4, { c: WD }); wood(0.76, 0.08, 0.76, 0, y0 + h + gh * 0.5 - 1.62, d / 2 + 1.4, { c: WDD });
+    for (const a of [-1, 1]) { wood(0.9, 0.8, 0.06, a * (w / 2 - 1.5), y0 + h * 0.5, d / 2 + 0.04, { c: L(0x2a3a4a) }); wood(1.06, 0.1, 0.1, a * (w / 2 - 1.5), y0 + h * 0.5 - 0.1, d / 2 + 0.06, { c: WDD }) }
+    block(3.2, 0.35, 0.7, 0, 0, d / 2 + 0.6, SD); gl(new THREE.OctahedronGeometry(0.14, 0), TEL.AMB, 1.6, y0 + 2.6, d / 2 + 0.3); met(0.06, 0.06, 0.4, 1.6, y0 + 2.8, d / 2 + 0.15, IR) };
+  const crane = () => { block(2.2, 0.6, 2.2, 0, 0, 0, SD); block(1.6, 0.4, 1.6, 0, 0.6, 0, ST); cyl(0.2, 0.26, 5.8, 0, 1.0, 0, WDD, { mat: M.plain, S: 8 });
+    cyl(0.12, 0.16, 6.6, 0, 3.0, -1.0, WD, { mat: M.plain, S: 6, dir: [0, 0.62, 0.78] }); cyl(0.03, 0.03, 4.35, 0, 6.75, 0, RP, { mat: M.plain, S: 4, dir: [0, 0.34, 4.15] }); cyl(0.1, 0.1, 2.3, 0, 1.2, 0, WDD, { mat: M.plain, S: 5, dir: [0, 1.8, -1.0] });
+    const w = tor(1.25, 0.09, 0.85, 2.3, 0, WDD, { mat: M.plain, ts: 16 }); w.rotation.y = PI / 2; for (let i = 0; i < 4; i++) { const a = i * PI / 4; wood(0.07, 2.5, 0.07, 0.85, 2.3 - 1.25 * Math.cos(a), -1.25 * Math.sin(a), { c: WDD, r: [a, 0, 0] }) }
+    cyl(0.18, 0.18, 1.2, 0.2, 2.3, 0, WD, { mat: M.plain, S: 8, dir: [1, 0, 0] });
+    cyl(0.025, 0.025, 3.6, 0, 3.5, 4.15, RP, { mat: M.plain, S: 4 }); wood(0.95, 0.8, 0.95, 0, 2.7, 4.15, { c: WD }); for (const y of [2.85, 3.3]) wood(1.0, 0.07, 1.0, 0, y, 4.15, { c: WDD }); met(0.12, 0.2, 0.12, 0, 3.5, 4.15, IR) };
+  const bollard = () => { cyl(0.2, 0.25, 0.8, 0, 0, 0, IR, { S: 8 }); cyl(0.31, 0.31, 0.14, 0, 0.8, 0, IR, { S: 8 }); tor(0.36, 0.06, 0, 0.16, 0, RP, { flat: 1, mat: M.plain }) };
+  const fstall = c1 => () => { wood(2.8, 0.9, 1.1, 0, 0, 0, { c: WD }); wood(3.0, 0.1, 1.3, 0, 0.9, 0, { c: L(0x9a7a52) }); for (const a of [-1, 1]) for (const b of [-1, 1]) wood(0.12, 2.6, 0.12, a * 1.45, 0, b * 0.8, { c: WDD });
+    for (let i = 0; i < 5; i++) block(0.66, 0.08, 2.2, -1.32 + i * 0.66, 2.5, 0.1, L(i % 2 ? 0xf0ece0 : c1), { mat: M.plain, r: [0.22, 0, 0] });
+    for (let i = 0; i < 7; i++) sph(0.2, -1.1 + i * 0.36, 1.07, (i % 2) * 0.3 - 0.1, i % 3 ? SIL : BLU, { sc: [1.5, 0.35, 0.55], r: [0, (i % 3 - 1) * 0.4, 0] });
+    cyl(0.32, 0.26, 0.5, 1.75, 0, 0.9, L(0xb89868), { mat: M.plain, S: 8 }); for (let i = 0; i < 3; i++) sph(0.16, 1.68 + i * 0.07, 0.52, 0.86 + (i % 2) * 0.1, SIL, { sc: [1.4, 0.4, 0.6], r: [0, i, 0] }) };
+  const boat = () => { sph(1, 0, 0, 0, L(0x6a4a2a), { sc: [0.78, 0.62, 2.1], tl: PI / 2, mat: M.plain, ws: 10, hs: 5 }); wood(0.1, 0.12, 3.9, 0, 0.58, 0, { c: WDD }); for (const s of [-1, 1]) wood(0.06, 0.05, 3.3, s * 0.5, 0.4, 0, { c: WDD, r: [0, 0, s * -0.5] }); wood(0.1, 0.1, 2.6, 1.15, 0.02, 0.2, { c: L(0x9a7a52), r: [0, 0.2, 0] }) };
+  const netM = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.strokeStyle = '#d8c8a0'; x.lineWidth = 3; for (let i = -64; i < 128; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 64, 64); x.stroke(); x.beginPath(); x.moveTo(i + 64, 0); x.lineTo(i, 64); x.stroke() } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 2); t.encoding = THREE.sRGBEncoding; return new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.4, side: THREE.DoubleSide }) })();
+  const netrack = () => { for (const s of [-1, 1]) cyl(0.07, 0.09, 2.6, s * 1.9, 0, 0, WDD, { mat: M.plain, S: 5 }); wood(4.0, 0.08, 0.08, 0, 2.5, 0, { c: WDD }); put(new THREE.PlaneGeometry(3.6, 1.9), netM, 0, 1.52, 0, { ns: 1 }); for (let i = 0; i < 5; i++) sph(0.11, -1.6 + i * 0.8, 0.55, 0.03, L(0xb86a3a), { mat: M.plain }) };
+  const anchor = () => { block(2.6, 0.45, 2.6, 0, 0, 0, SD); block(2.0, 0.9, 2.0, 0, 0.45, 0, ST, { taper: 0.85 }); met(1.8, 0.12, 1.8, 0, 1.35, 0, C.brz);
+    G(0, 1.42, 0, () => { cyl(0.11, 0.13, 2.9, 0, 0.35, 0, IR, { S: 8 }); tor(0.27, 0.06, 0, 3.5, 0, IR); met(1.5, 0.14, 0.14, 0, 2.7, 0, IR); for (const s of [-1, 1]) sph(0.13, s * 0.75, 2.77, 0, IR);
+      tor(0.95, 0.11, 0, 1.3, 0, IR, { arc: PI, ts: 14 }).rotation.z = PI; for (const s of [-1, 1]) cone(0.27, 0.6, s * 0.95, 1.2, 0, IR, { S: 4 }) }, [0, 0.5, 0.1]);
+    tor(0.42, 0.07, 0.75, 1.5, 0.55, RP, { flat: 1, mat: M.plain }); tor(0.3, 0.07, 0.75, 1.62, 0.55, RP, { flat: 1, mat: M.plain }) };
+  // ---- a két raktár külön áll (a kamera-takarás így elhalványítja, ha eltakar) ----
+  A(-16, -52.5, PI, warehouse(10, 6.5, 3.6, SLT), { col: [5.2, 3.5], tag: 'raktar' }); A(37, -49.5, PI, warehouse(8, 6, 3.3, L(0x7a3a2a)), { col: [4.2, 3.25], tag: 'raktar' });
+  // ---- rakpart ----
+  TEL.begin(X + 10, Z - 64);
+  for (let x = -20; x <= 44; x += 2.2) { if (Math.abs(x - 10) < 3.7) continue; const ang = Math.atan2(sz(x + 1) - sz(x - 1), 2); A(x, sz(x) + 0.95, -ang, () => block(2.3, 0.42, 0.62, 0, -0.12, 0, SD)) }
+  for (const x of [-18, -12, -6, 0, 5.4, 14.6, 20.5, 32, 38, 43.5]) A(x, sz(x) + 1.9, 0, bollard, { col: [0.3, 0.3] });
+  A(27, -70.2, PI, crane, { col: [1.1, 1.1], tag: 'daru' });
+  A(25, -57.6, PI, fstall(0x2a6aa8), { col: [1.5, 0.8], tag: 'stand' }); A(30.6, -57.6, PI, fstall(0xb8452e), { col: [1.5, 0.8], tag: 'stand' });
+  A(40.5, -62.5, 0.35, netrack, { col: [1.9, 0.2] }); A(44.5, -58.5, -0.3, netrack, { col: [1.9, 0.2] });
+  A(-27, -75, 0.5, boat, { col: [1.1, 1.1] }); A(-33, -71.5, 1.9, boat, { col: [1.1, 1.1] }); A(-24, -69, -0.3, boat, { col: [1.1, 1.1] });
+  A(21.8, -71.4, 0, B.banner(0x2a5a9a), { col: [0.3, 0.3] });
+  for (const [x, z] of [[-8, -58.2], [5, -58.2], [13.6, -57.6], [34.5, -60.5], [-21.5, -60.5]]) { A(x, z, 0, B.lamp, { col: [0.3, 0.3] }); light(X + x, Z + z, 3.3) }
+  Pr('crates', -22.6, -57, 0.3, 0.9); Pr('barrel', -9.6, -57.6, 0, 0.5); Pr('sacks', -10.4, -55.9, 1.2, 0.7); Pr('crates', 33.6, -54.6, -0.2, 0.9); Pr('barrel', 34.6, -57.4, 0, 0.5); Pr('basket', 22.4, -58.4, 0, 0.5); Pr('crates', -13, -67.5, 0.4, 0.9); Pr('barrel', -15, -69, 0, 0.5); Pr('barrel', -11.2, -69.4, 0, 0.5); Pr('basket', 37, -66.5, 0.5, 0.5); Pr('sacks', 31.5, -66.8, 0.8, 0.7);
+  TEL.end();
+  // ---- város: horgony-emlékmű a piactéren, padok, lámpások, névtáblás kapuk az utak végén ----
+  TEL.begin(X + 8, Z - 12);
+  A(10, -4.5, 0.4, anchor, { col: [1.4, 1.4], tag: 'emlekmu' });
+  for (const [x, z] of [[-3, -19.5], [22.5, -5.5], [14, -38], [20.4, -30], [-1, -3.5]]) { A(x, z, 0, B.lamp, { col: [0.3, 0.3] }); light(X + x, Z + z, 3.3) }
+  Pr('bench', 4.6, -2.2, 0.3, 0.7); Pr('bench', 17.5, -4.8, -0.5, 0.7); Pr('well', -2.5, -8, 0, 1.1); Pr('basket', 5.2, -15.4, 0, 0.5); Pr('barrel', 22.6, -17.6, 0, 0.5); Pr('crates', -1.4, -15.6, 0.4, 0.9);
+  A(1.2, 50, -0.085, KTEL.arch('Halászrév')); colAdd(X + 1.2 - 2.79, Z + 50 - 0.24, 0.3, 0.3, 0, 'kapu'); colAdd(X + 1.2 + 2.79, Z + 50 + 0.24, 0.3, 0.3, 0, 'kapu');
+  TEL.end();
+  // a szórt bokrok, kövek, fűcsomók eltüntetése a burkolatról és az új tárgyak helyéről
+  KTEL.pave(X, Z, 90, (x, z) => inQuay(x, z) || inStreet(x, z) || inMarket(x, z) || onPath(x, z, 1.5) || FP.some(p => Math.hypot(x - p[0], z - p[1]) < p[2]));
+}
+KTEL.rehome();
+// ================= v106: Arkánum (rúnakörös udvar, éggömb, rúnaoszlopok, kristálykert), Kohóváros (öntödeudvar, csillék, salakhányók, szín) és a bánya (aknatorony, sín).
+// Újraépítés: terv/v106/build.py
+// ---- v106: Arkánum: rúnakörös udvar a torony előtt, éggömb, rúnaoszlopok, kristálykert, kristálylámpák, távcső, olvasóállvány, kapu ----
+{ const A0 = KR.arkan, X = KX + A0.x, Z = A0.z, { B, at, prop, light, wood, met, C, L } = TEL, { M, block, cyl, cone, sph, tor, gl, put, rock, crystal, G } = TEL.k, PI = Math.PI;
+  const FP = [], A = (x, z, ry, f, o = {}) => { FP.push([x, z, (o.col ? Math.max(o.col[0], o.col[1]) : 0.6) + 0.7]); return at(X + x, Z + z, ry, f, o) }, Pr = (n, x, z, ry = 0, col = 0.6) => { FP.push([x, z, 1.3]); return prop(n, X + x, Z + z, ry, col) };
+  const PUR = TEL.k.glow(0xb890ff), CY = TEL.k.glow(0x8ae8ff), SD = C.sd, ST = L(0x9a94a8), IR = C.ir, GD = C.gd, BRZ = C.brz, WDD = L(0x4a3420), P1 = { lo: L(0x6a3ac8), hi: L(0xd8b8ff) }, P2 = { lo: L(0x2a9ac8), hi: L(0xb8f0ff) }, box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  // ---- talaj: kőlapos kör alakú udvar világító rúnakörrel, kövezett sétány az út végéig, ösvények az ajtóktól és az oltárhoz ----
+  const inCourt = (x, z) => Math.hypot(x, z - 6) < 13.6, inAve = (x, z) => TEL.segD(x, z, -9.5, 16.5, -25, 30) < 2.4;
+  const onPath = KTEL.segs([[-31, 10.5, -13.4, 8], [30, 14.5, 13.3, 9], [-26, 28.6, -22, 27.4], [26, 32.6, 21.5, 34], [21.5, 34, 10.5, 16.5], [-2, 37, -5.5, 38], [-5.5, 38, -8.5, 27], [-8.5, 27, -8.5, 18.2], [11.5, -1.5, 29, -27.5]]);
+  KTEL.dropDec(X, Z, 34);
+  KTEL.dec((x, z) => inCourt(x, z) || inAve(x, z), X, Z, -28, -9, 15, 33, SZEP.T.flag, 3, 0xd2c8e6);
+  KTEL.dec((x, z) => onPath(x, z) && !inCourt(x, z) && !inAve(x, z), X, Z, -33, -30, 32, 40, SZEP.T.dirt, 5, 0xe0d0c0);
+  { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.translate(256, 256); x.strokeStyle = '#d8c0ff'; x.shadowColor = '#8a5aff'; x.shadowBlur = 12; x.lineWidth = 7; x.lineCap = 'round';
+    for (const r of [244, 216, 128, 52]) { x.beginPath(); x.arc(0, 0, r, 0, 6.3); x.stroke() }
+    x.lineWidth = 5; for (let k = 0; k < 2; k++) { x.beginPath(); for (let i = 0; i <= 4; i++) { const a = k * PI / 4 + i * PI / 2, px = Math.cos(a) * 216, py = Math.sin(a) * 216; i ? x.lineTo(px, py) : x.moveTo(px, py) } x.stroke() }
+    x.beginPath(); for (let i = 0; i <= 7; i++) { const a = i * 3 * 2 * PI / 7 - PI / 2, px = Math.cos(a) * 128, py = Math.sin(a) * 128; i ? x.lineTo(px, py) : x.moveTo(px, py) } x.stroke();
+    x.lineWidth = 4; for (let i = 0; i < 28; i++) { const s = i * 7 + 3; x.save(); x.rotate(i / 28 * 2 * PI); x.translate(0, -230); x.beginPath(); x.moveTo(-5, -8); x.lineTo(-5, 8); if (s % 2) { x.moveTo(-5, -8); x.lineTo(6, -1); x.lineTo(-5, 3) } if (s % 3 === 0) { x.moveTo(6, -8); x.lineTo(6, 8) } if (s % 5 < 2) { x.moveTo(-5, 8); x.lineTo(6, -2) } x.stroke(); x.restore() }
+    for (let i = 0; i < 8; i++) { const a = i * PI / 4 + PI / 8; x.beginPath(); x.arc(Math.cos(a) * 172, Math.sin(a) * 172, 13, 0, 6.3); x.stroke() }
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; const R = 12.6, pos = [], uv = [], ind = [], n = 26, st = 2 * R / n;
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const lx = -R + i * st, lz = -R + j * st; pos.push(A0.x + lx, height(X + lx, Z + 6 + lz) + 0.14, Z + 6 + lz); uv.push(i / n, 1 - j / n) }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; ind.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2) }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ind);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.position.x = KX; m.renderOrder = 2; kChunkAt(X, Z + 6).g.add(m) }
+  // ---- építők ----
+  const obelisk = () => { block(1.1, 0.35, 1.1, 0, 0, 0, SD); block(0.72, 3.4, 0.72, 0, 0.35, 0, ST, { taper: 0.55 }); for (let i = 0; i < 4; i++) { const a = i * PI / 2; gl(box(0.1, 1.2, 0.03), PUR, Math.sin(a) * 0.335, 0.9, Math.cos(a) * 0.335, { r: [0, a, 0] }) } gl(new THREE.OctahedronGeometry(0.3, 0), PUR, 0, 4.45, 0).scale.y = 1.6 };
+  const alamp = () => { block(0.5, 0.4, 0.5, 0, 0, 0, SD); cyl(0.06, 0.08, 2.4, 0, 0.4, 0, IR, { S: 6 }); for (let i = 0; i < 3; i++) { const a = i * 2.094; cyl(0.025, 0.03, 0.55, Math.cos(a) * 0.1, 2.75, Math.sin(a) * 0.1, IR, { S: 4, dir: [Math.cos(a) * 0.55, 1, Math.sin(a) * 0.55] }) } gl(new THREE.OctahedronGeometry(0.2, 0), PUR, 0, 3.4, 0).scale.y = 1.5 };
+  const armil = () => { const cy = 4.0; block(3.0, 0.4, 3.0, 0, 0, 0, SD); cyl(1.1, 1.3, 0.5, 0, 0.4, 0, ST, { mat: M.stone, S: 8 }); cyl(0.5, 0.75, 1.1, 0, 0.9, 0, ST, { mat: M.stone, S: 8 }); met(1.3, 0.12, 1.3, 0, 2.0, 0, BRZ); cyl(0.08, 0.12, 0.3, 0, 2.1, 0, BRZ, { S: 6 });
+    tor(1.7, 0.07, 0, cy, 0, GD, { ts: 30 }); tor(1.7, 0.07, 0, cy, 0, GD, { ts: 30, r: [0, PI / 2, 0] }); tor(1.56, 0.06, 0, cy, 0, BRZ, { ts: 30, flat: 1 }); tor(1.42, 0.05, 0, cy, 0, GD, { ts: 30, r: [1.0, 0.5, 0] }); tor(1.24, 0.05, 0, cy, 0, BRZ, { ts: 30, r: [-0.7, 0, 0.9] });
+    cyl(0.04, 0.04, 4.0, -0.62, cy - 1.9, -0.2, BRZ, { S: 5, dir: [0.31, 0.95, 0.1] }); gl(new THREE.IcosahedronGeometry(0.55, 1), PUR, 0, cy, 0); sph(0.15, 1.56, cy, 0, GD); sph(0.11, -0.9, cy + 0.75, 0.75, L(0x8ac8ff)); sph(0.09, 0.3, cy - 0.5, -1.1, L(0xff9a6a)) };
+  const kcl = seed => () => { rock(1.3, 0.5, 1.2, 0, 0.15, 0, TEL.RK, { seed }); crystal(0.36, 1.9, 0.7, 0, 0.35, 0, P1, { seed }); crystal(0.25, 1.1, 0.5, 0.55, 0.3, 0.2, P2, { seed: seed + 1, r: [0, 0, -0.35] }); crystal(0.22, 0.9, 0.45, -0.5, 0.3, -0.25, P1, { seed: seed + 2, r: [0.3, 0, 0.3] }); crystal(0.16, 0.6, 0.3, 0.1, 0.3, 0.6, P2, { seed: seed + 3, r: [0.4, 0, -0.1] }) };
+  const scope = () => { for (let i = 0; i < 3; i++) { const a = i * 2.094; cyl(0.03, 0.04, 1.5, Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5, WDD, { mat: M.plain, S: 4, dir: [-Math.cos(a) * 0.5, 1.35, -Math.sin(a) * 0.5] }) } cyl(0.09, 0.09, 0.14, 0, 1.3, 0, BRZ, { S: 6 }); cyl(0.09, 0.14, 1.9, -0.5, 1.05, -0.5, BRZ, { S: 8, dir: [0.5, 0.75, 0.5] }); cyl(0.15, 0.15, 0.08, 0.45, 2.47, 0.45, GD, { S: 8, dir: [0.5, 0.75, 0.5] }) };
+  const lectern = () => { wood(0.5, 0.12, 0.5, 0, 0, 0, { c: WDD }); wood(0.16, 1.1, 0.16, 0, 0.1, 0, { c: WDD }); wood(0.8, 0.07, 0.6, 0, 1.2, 0.05, { c: WDD, r: [0.5, 0, 0] }); block(0.62, 0.07, 0.44, 0, 1.28, 0.06, L(0xf0e8d0), { mat: M.plain, r: [0.5, 0, 0] }); gl(box(0.03, 0.02, 0.44), PUR, 0, 1.36, 0.02, { r: [0.5, 0, 0] }) };
+  // ---- elhelyezés ----
+  A(0, 6, 0.4, armil, { col: [1.5, 1.5], tag: 'eggomb', noOcc: 1 }); KL.add(X, height(X, Z + 6) + 4, Z + 6, 0xb080ff, 1.3, 20);
+  TEL.begin(X, Z + 6);
+  for (const d of [-22.5, 22.5, 67.5, 112.5, 157.5, 202.5]) { const a = d * PI / 180; A(Math.cos(a) * 14.6, 6 + Math.sin(a) * 14.6, 0, obelisk, { col: [0.5, 0.5] }) }
+  [[17, 21], [-19, 14.5], [-16, -5], [20.5, 3.5]].forEach(([x, z], i) => A(x, z, i * 1.3, kcl(i * 5 + 2), { col: [1.2, 1.2] }));
+  for (const [x, z] of [[-12.5, 21.8], [-20, 29.4], [9, 19.8], [22, -9.5], [21.5, -20]]) { A(x, z, 0, alamp, { col: [0.3, 0.3] }); KL.add(X + x, height(X + x, Z + z) + 3.4, Z + z, 0xb080ff, 0.9, 12, { on: () => night > 0.2 }) }
+  A(9.5, 14.5, 0.6, scope, { col: [0.5, 0.5] }); A(-10.8, 4.6, 1.2, lectern, { col: [0.4, 0.4] }); A(10.6, -1.2, -1.0, lectern, { col: [0.4, 0.4] });
+  A(-5, -3.4, 0, B.banner(0x5a3a9a), { col: [0.3, 0.3] }); A(5, -3.4, 0, B.banner(0x5a3a9a), { col: [0.3, 0.3] });
+  Pr('bench', -6.5, 23.2, 0.2, 0.7); Pr('bench', 17.6, 13, -1.2, 0.7); Pr('flowers', 13, 23, 0, 0); Pr('flowers', -15, 10.5, 0, 0); Pr('flowers', 16, -1.5, 0, 0);
+  { const ry = -0.849, cx = -24, cz = 28.5; A(cx, cz, ry, KTEL.arch('Arkánum')); for (const s of [-1, 1]) colAdd(X + cx + s * 2.8 * 0.66, Z + cz + s * 2.8 * 0.75, 0.3, 0.3, 0, 'kapu') }
+  TEL.end();
+  KTEL.pave(X, Z, 45, (x, z) => inCourt(x, z) || inAve(x, z) || onPath(x, z, 1.5) || FP.some(p => Math.hypot(x - p[0], z - p[1]) < p[2]));
+}
+// ---- v106: Kohóváros: kőlapos öntödeudvar, csillék sínen, szénhalom, salakhányók, szerszámos szín, hűtővályú, rúdrakás, stand, lámpások, kapu; a bányánál aknatorony, sín, csillék, meddő, gerendák ----
+{ const K0 = KR.koho, X = KX + K0.x, Z = K0.z, { B, at, prop, light } = TEL, PI = Math.PI;
+  const FP = [], A = (x, z, ry, f, o = {}) => { FP.push([x, z, (o.col ? Math.max(o.col[0], o.col[1]) : 0.6) + 0.7]); return at(X + x, Z + z, ry, f, o) }, Pr = (n, x, z, ry = 0, col = 0.6) => { FP.push([x, z, 1.3]); return prop(n, X + x, Z + z, ry, col) };
+  const inYard = (x, z) => x > -9 && x < 17 && z > -7 && z < 15.5;
+  const onPath = KTEL.segs([[-20, -6.5, -9, -3], [-27, 11.5, -9, 9], [19, 18.6, 14, 15.5], [22, -1.4, 17, 1], [-10, 26.6, -6, 15.5], [8, -21.4, 6, -7], [25, 2, 17, 2], [32, 4.6, 25, 2]]);
+  KTEL.dropDec(X, Z, 34);
+  KTEL.dec(inYard, X, Z, -10, -8, 18, 17, TEL.slab(), 5, 0xb0aaa2);
+  KTEL.dec((x, z) => onPath(x, z) && !inYard(x, z), X, Z, -29, -23, 34, 28, SZEP.T.dirt, 5, 0xb8a898);
+  TEL.begin(X + 4, Z + 4);
+  for (let x = -7; x <= 3.2; x += 1.2) A(x, -6.2, PI / 2, KTEL.rail);
+  A(-4.6, -6.2, PI / 2, B.cart, { col: [1.1, 0.9] }); A(-1.2, -6.2, PI / 2, B.cart, { col: [1.1, 0.9] });
+  A(-6.4, -2.6, 0, B.heap(1.5, 3), { col: [1.6, 1.4] }); A(11, 20, 0.6, B.heap(1.9, 11), { col: [1.9, 1.7] }); A(-13, -13.5, 1.4, B.heap(1.4, 21), { col: [1.5, 1.3] });
+  A(13.8, -3.2, 0, B.shed, { col: [2.5, 2] }); A(14.6, 7.4, PI / 2, B.trough, { col: [1.1, 0.5] }); A(8.6, 13, 0.3, B.ingots, { col: [0.7, 0.7] }); A(-7.2, 6, PI / 2, B.stall(), { col: [1.5, 0.7] });
+  for (const [x, z] of [[-9.7, -7.7], [-9.7, 16.2], [17.7, -7.6], [8, 16.4]]) { A(x, z, 0, B.lamp, { col: [0.3, 0.3] }); light(X + x, Z + z, 3.3, 0xff9a40) }
+  A(17.9, 4.9, 0, B.banner(0x9a3a1a), { col: [0.3, 0.3] }); A(17.9, -0.9, 0, B.banner(0x9a3a1a), { col: [0.3, 0.3] });
+  Pr('ore', 16, 11, 0.4, 0.8); Pr('barrel', -8, 12.6, 0, 0.5); Pr('crates', -7.6, 14.2, 0.3, 0.9); Pr('ore', 1.6, 13.8, 1.1, 0.8); Pr('barrel', 16.2, -6, 0, 0.5);
+  { const ry = 1.208, cx = 31, cz = 4.3; A(cx, cz, ry, KTEL.arch('Kohóváros')); for (const s of [-1, 1]) colAdd(X + cx + s * 2.8 * 0.355, Z + cz - s * 2.8 * 0.935, 0.3, 0.3, 0, 'kapu') }
+  TEL.end();
+  KTEL.pave(X, Z, 40, (x, z) => inYard(x, z) || onPath(x, z, 1.5) || FP.some(p => Math.hypot(x - p[0], z - p[1]) < p[2]));
+  // ---- a bánya ----
+  const MX = KX + KR.mine.x, MZ = KR.mine.z, Am = (x, z, ry, f, o) => at(MX + x, MZ + z, ry, f, o);
+  Am(-18.5, -6, 0.3, B.headframe, { col: [1.9, 1.9], tag: 'aknatorony' });
+  TEL.begin(MX, MZ);
+  for (let z = -8; z <= 6.4; z += 1.2) Am(-3.5, z, 0, KTEL.rail);
+  Am(-3.5, -2.5, 0, B.cart, { col: [0.9, 1.1] }); Am(-3.5, 3.2, 0, B.cart, { col: [0.9, 1.1] });
+  Am(19.5, 13, -0.4, B.shed, { col: [2.5, 2] }); Am(16, -13.5, 0.5, B.heap(1.8, 5), { col: [1.9, 1.7] }); Am(-13.5, 8, 2, B.heap(1.3, 9), { col: [1.4, 1.2] });
+  for (const x of [-2.6, 2.6]) { Am(x, 12, 0, B.lamp, { col: [0.3, 0.3] }); light(MX + x, MZ + 12, 3.3, 0xff9a40) }
+  prop('logs', MX + 15.5, MZ + 5.5, 0.5, 1.0); prop('ore', MX - 21, MZ - 0.5, 0.2, 0.8); prop('crates', MX + 22, MZ + 9.5, 0.2, 0.9); prop('barrel', MX + 16.5, MZ + 10.5, 0, 0.5);
+  TEL.end();
+}
+KTEL.rehome();
+// ================= v107: Gyíkfalu (karósánc, áldozókő, fáklyák), orktábor (nyárs, dobok, trófeaoszlop), a világítótorony környéke és a favágócéh udvara.
+// Újraépítés: terv/v107/build.py
+// ---- v107: Gyíkfalu (karósánc, taposott tér, fáklyák, áldozókő, dobok, szárítóállványok), orktábor (sáros tér, nyárs, dobok, trófeaoszlop, fáklyák), a világítótorony környéke, a favágócéh udvara ----
+{ const { B, at, prop, light, wood, met, C, L } = TEL, { M, block, cyl, cone, sph, tor, gl, put, rock, G } = TEL.k, PI = Math.PI;
+  const WD = L(0x6a4a2a), WDD = L(0x3e2c1c), BONE = L(0xe8e0c8), HIDE = L(0x9a7a4a), RP = C.rope, IR = C.ir, GRN = TEL.k.glow(0x7aff9a), box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  const rng1 = s => { let v = (s * 9301 + 49297) % 233280; return () => (v = (v * 9301 + 49297) % 233280) / 233280 };
+  // ---- közös törzsi építők ----
+  const stakes = seed => () => { const R = rng1(seed); for (let i = -1; i <= 1; i++) { const h = 2.3 + R() * 1.0, lx = (R() - 0.5) * 0.3, lz = 0.18 + R() * 0.2; cyl(0.1, 0.15, h, i * 0.75, -0.2, 0, i ? WD : WDD, { mat: M.plain, S: 5, dir: [lx, 1, lz] }); cone(0.1, 0.45, i * 0.75 + lx * h, h - 0.25, lz * h, BONE, { mat: M.plain, S: 5, dir: [lx, 1, lz] }) }
+    cyl(0.05, 0.05, 2.3, -1.15, 1.25, 0.28, WDD, { mat: M.plain, S: 4, dir: [1, 0.04, 0] }); if (R() < 0.35) sph(0.2, (R() - 0.5), 2.0, 0.55, BONE, { mat: M.plain, sc: [1, 1.1, 1.15] }) };
+  const torch = () => { cyl(0.06, 0.09, 2.3, 0, 0, 0, WDD, { mat: M.plain, S: 5 }); cyl(0.22, 0.1, 0.3, 0, 2.3, 0, IR, { S: 6 }); gl(new THREE.ConeGeometry(0.2, 0.6, 6), mats.fire, 0, 2.85, 0); for (let i = 0; i < 2; i++) tor(0.09, 0.025, 0, 1.2 + i * 0.5, 0, RP, { flat: 1, mat: M.plain }) };
+  const drum = r => () => { cyl(r, r * 0.8, r * 1.5, 0, 0.15, 0, L(0x7a3a22), { mat: M.plain, S: 10 }); cyl(r * 1.04, r * 1.04, 0.08, 0, 0.15 + r * 1.5, 0, L(0xd8c8a0), { mat: M.plain, S: 10 }); for (let i = 0; i < 6; i++) { const a = i * 1.047; cyl(0.02, 0.02, r * 1.5, Math.cos(a) * r, 0.15, Math.sin(a) * r, RP, { mat: M.plain, S: 3, dir: [-Math.cos(a) * 0.2, 1, -Math.sin(a) * 0.2] }) } for (let i = 0; i < 3; i++) { const a = i * 2.094; block(0.14, 0.18, 0.14, Math.cos(a) * r * 0.7, 0, Math.sin(a) * r * 0.7, WDD, { mat: M.plain }) } };
+  const rack = kind => () => { for (const s of [-1, 1]) { cyl(0.06, 0.08, 2.3, s * 1.5, 0, 0, WDD, { mat: M.plain, S: 5 }); cyl(0.04, 0.05, 1.3, s * 1.5, 0, 0.5, WDD, { mat: M.plain, S: 4, dir: [0, 1, -0.4] }) } cyl(0.04, 0.04, 3.3, -1.65, 2.2, 0, WDD, { mat: M.plain, S: 4, dir: [1, 0, 0] });
+    if (kind === 'hal') for (let i = 0; i < 5; i++) sph(0.2, -1.1 + i * 0.55, 1.75, 0, i % 2 ? L(0x8a9aa8) : L(0xa89a7a), { sc: [0.45, 1.7, 0.28] }); else for (let i = 0; i < 2; i++) put(new THREE.PlaneGeometry(1.1, 1.3), TEL.cl(i ? 0x8a6a40 : 0x6a5236), -0.7 + i * 1.4, 1.5, 0, { ns: 1 }) };
+  const altar = () => { rock(1.7, 0.42, 1.2, 0, 0.3, 0, TEL.RK, { seed: 4, det: 1, jit: 0.12 }); gl(box(0.9, 0.03, 0.12), GRN, 0, 0.74, 0); gl(box(0.12, 0.03, 0.8), GRN, -0.2, 0.74, 0); gl(box(0.12, 0.03, 0.5), GRN, 0.3, 0.74, 0.1, { r: [0, 0.6, 0] });
+    for (const [x, z] of [[-1.2, 0.9], [-0.8, 1.2], [1.1, 1.0]]) sph(0.2, x, 0.2, z, BONE, { mat: M.plain, sc: [1, 1.1, 1.15] }); for (const s of [-1, 1]) cone(0.16, 2.6, s * 1.5, 0, -0.6, BONE, { mat: M.plain, S: 6, dir: [-s * 0.3, 1, 0.1] }); sph(0.24, 0, 0.95, 0, L(0x4a8a5a), { sc: [1, 0.7, 1] }) };
+  const hbanner = c => () => { cyl(0.07, 0.1, 4.6, 0, 0, 0, WDD, { mat: M.plain, S: 5 }); cyl(0.04, 0.04, 1.5, -0.1, 4.3, 0, WDD, { mat: M.plain, S: 4, dir: [1, 0, 0] }); put(new THREE.PlaneGeometry(1.1, 2.2), TEL.cl(c), 0.7, 3.15, 0, { ns: 1 }); put(new THREE.CircleGeometry(0.28, 8), TEL.cl(0xe8d8a0), 0.7, 3.4, 0.02, { ns: 1 }); put(new THREE.CircleGeometry(0.28, 8), TEL.cl(0xe8d8a0), 0.7, 3.4, -0.02, { ns: 1, r: [0, PI, 0] }); sph(0.17, 0, 4.7, 0, BONE, { mat: M.plain }) };
+  const trophy = () => { cyl(0.09, 0.14, 4.2, 0, 0, 0, WDD, { mat: M.plain, S: 6 }); for (let i = 0; i < 4; i++) sph(0.2, (i % 2 ? 0.2 : -0.2), 1.6 + i * 0.6, (i % 2 ? -0.05 : 0.08), BONE, { mat: M.plain, sc: [1, 1.1, 1.15] }); for (const s of [-1, 1]) cone(0.1, 1.0, 0, 4.0, 0, BONE, { mat: M.plain, S: 5, dir: [s, 0.5, 0] }); block(0.6, 0.3, 0.6, 0, 0, 0, TEL.RK.c2, { mat: M.stone }) };
+  const spit = () => { for (const s of [-1, 1]) { cyl(0.05, 0.07, 1.7, s * 1.3, 0, 0, WDD, { mat: M.plain, S: 5 }); cyl(0.03, 0.04, 0.4, s * 1.3, 1.6, 0, WDD, { mat: M.plain, S: 4, dir: [0.4, 1, 0] }); cyl(0.03, 0.04, 0.4, s * 1.3, 1.6, 0, WDD, { mat: M.plain, S: 4, dir: [-0.4, 1, 0] }) } cyl(0.03, 0.03, 3.0, -1.5, 1.72, 0, IR, { S: 4, dir: [1, 0, 0] }); sph(0.3, 0, 1.72, 0, L(0x8a4a2a), { mat: M.plain, sc: [1.6, 0.9, 0.9] }) };
+  // ================= Gyíkfalu =================
+  { const X = KX - 600, Z = 34, FP = [], A = (x, z, ry, f, o = {}) => { FP.push([x, z, (o.col ? Math.max(o.col[0], o.col[1]) : 0.6) + 0.7]); return at(X + x, Z + z, ry, f, o) };
+    const HUT = [[16, 0], [10, 11], [-4, 14], [-14, 6], [-14, -6], [-4, -14], [10, -11]], inPlaza = (x, z) => Math.hypot(x, z - 1) < 8.6, onPath = KTEL.segs(HUT.map(([x, z]) => [x * 0.45, z * 0.45 + 1, x * 0.74, z * 0.74]).concat([[8, 1, 25, 0.5]]));
+    KTEL.dec(inPlaza, X, Z, -10, -9, 10, 11, SZEP.T.dirt, 5, 0xa8987a); KTEL.dec((x, z) => onPath(x, z) && !inPlaza(x, z), X, Z, -13, -12, 27, 13, SZEP.T.dirt, 5, 0xa8987a);
+    TEL.begin(X, Z);
+    // karósánc a falu körül, négy kapunyílással
+    for (let i = 0; i < 72; i++) { const a = i / 72 * 2 * PI, d = (a * 180 / PI + 360) % 90; if (d < 10 || d > 80) continue; const x = Math.cos(a) * 27, z = Math.sin(a) * 27 * 0.92; if (height(X + x, Z + z) < 0.9 || colHit(X + x, Z + z, 1.0) || Math.hypot(x + 7, z - 27) < 4) continue; A(x, z, -a + PI / 2, stakes(i * 7 + 1), { col: [1.15, 0.3], tag: 'karo' }) }
+    for (const [x, z] of [[14.5, 5], [3, 13.5], [-9.5, 12.5], [-15.5, 0], [-9.5, -12], [3.5, -14.5]]) { A(x, z, 0, torch, { col: [0.25, 0.25] }); light(X + x, Z + z, 2.9, 0xff8a30, 1.0, 12) }
+    A(7.6, 1.4, 0.4, altar, { col: [1.4, 1.1], tag: 'oltar' }); KL.add(X + 7.6, height(X + 7.6, Z + 1.4) + 1.4, Z + 1.4, 0x60ff90, 0.8, 9);
+    A(-5, -1.6, 0, drum(0.62), { col: [0.6, 0.6] }); A(-6.5, -0.1, 0.7, drum(0.45), { col: [0.45, 0.45] });
+    A(21, 9.5, 0.5, rack('hal'), { col: [1.6, 0.3] }); A(-20, 14, -0.6, rack('bor'), { col: [1.6, 0.3] }); A(0.5, -22, 0.1, rack('hal'), { col: [1.6, 0.3] });
+    A(27.4, 4.6, PI / 2, hbanner(0x3a7a4a), { col: [0.25, 0.25] }); A(27.4, -4.6, PI / 2, hbanner(0x3a7a4a), { col: [0.25, 0.25] });
+    for (const [n, x, z, r] of [['jars', -10.5, 2, 0.3], ['basket', 4.6, 10.2, 0], ['reeds', -1, -9.6, 0], ['basket', -9.4, -8.4, 0.5], ['jars', 12, -4.5, 1.2], ['reeds', 19.5, -9, 0.4]]) { FP.push([x, z, 1.2]); prop(n, X + x, Z + z, r, 0.5) }
+    TEL.end();
+    KTEL.pave(X, Z, 32, (x, z) => inPlaza(x, z) || onPath(x, z, 1.4) || FP.some(p => Math.hypot(x - p[0], z - p[1]) < p[2])); }
+  // ================= orktábor =================
+  { const X = KX + KR.orkcamp.x, Z = KR.orkcamp.z, FP = [], A = (x, z, ry, f, o = {}) => { FP.push([x, z, (o.col ? Math.max(o.col[0], o.col[1]) : 0.6) + 0.7]); return at(X + x, Z + z, ry, f, o) };
+    const inPlaza = (x, z) => Math.hypot(x, z) < 8.4, onPath = KTEL.segs([[-4.5, -7, -8.5, -16], [7, 0, 10, 0], [2.4, 6.4, 3, 8], [-6.4, 3.8, -8, 4.6], [-6.4, -3.8, -8, -4.6], [2.4, -6.4, 3, -8]]);
+    KTEL.dropDec(X, Z, 22); KTEL.dec((x, z) => inPlaza(x, z) || onPath(x, z), X, Z, -10, -18, 11, 10, SZEP.T.dirt, 5, 0x9a8468);
+    TEL.begin(X, Z);
+    A(0, 0, 0.3, spit); A(-4, 4.6, 0, trophy, { col: [0.4, 0.4] }); A(7.4, -4.6, 0, drum(0.7), { col: [0.7, 0.7] }); A(8.9, -3.2, 0.5, drum(0.5), { col: [0.5, 0.5] });
+    for (const [x, z] of [[-1.5, 9.6], [9.6, -5.9], [-7.6, 0], [9.6, 5.6]]) { A(x, z, 0, torch, { col: [0.25, 0.25] }); light(X + x, Z + z, 2.9, 0xff7a28, 1.0, 12) }
+    A(-13, -21.5, 0.9, hbanner(0x7a1a14), { col: [0.25, 0.25] }); A(-3.2, -22.6, 0.9, hbanner(0x7a1a14), { col: [0.25, 0.25] });
+    for (const [n, x, z, r] of [['crates', 2.6, 5.4, 0.3], ['barrel', 3.8, 4.2, 0], ['sacks', -5.6, -2.2, 0.8], ['rack', -2.8, -4.6, 1.1], ['barrel', 6.2, 3.4, 0]]) { FP.push([x, z, 1.2]); prop(n, X + x, Z + z, r, 0.5) }
+    TEL.end();
+    KTEL.pave(X, Z, 26, (x, z) => inPlaza(x, z) || onPath(x, z, 1.4) || FP.some(p => Math.hypot(x - p[0], z - p[1]) < p[2])); }
+  // ================= a világítótorony környéke =================
+  { const X = kLight.x, Z = kLight.z, A = (x, z, ry, f, o = {}) => at(X + x, Z + z, ry, f, o), onPath = KTEL.segs([[0, 3.6, -4, 7.2], [-4, 7.2, -26, 9.5]]);
+    KTEL.dec((x, z) => onPath(x, z, 1.2), X, Z, -28, 2, 2, 12, SZEP.T.dirt, 5, 0xe0d0c0);
+    TEL.begin(X, Z);
+    A(0, 0, 0, () => { cyl(3.5, 3.8, 0.4, 0, -0.05, 0, C.sd, { mat: M.stone, S: 14 }); block(2.0, 0.2, 1.0, 0, 0, 3.6, C.st) });
+    for (let i = 0; i < 7; i++) { const a = -1.15 + i * 0.38, x = Math.cos(a) * 7.2, z = Math.sin(a) * 7.2; if (height(X + x, Z + z) < 0.7) continue; A(x, z, -a + PI / 2, B.wall(2.9, i * 5 + 3), { col: [1.4, 0.35], tag: 'kofal' }) }
+    A(-9.5, -6, 0, () => { block(0.7, 0.4, 0.7, 0, 0, 0, C.sd); cyl(0.07, 0.1, 7.4, 0, 0.4, 0, WDD, { mat: M.plain, S: 6 }); cyl(0.04, 0.04, 2.6, -1.3, 6.2, 0, WDD, { mat: M.plain, S: 4, dir: [1, 0, 0] }); for (let i = 0; i < 4; i++) put(new THREE.PlaneGeometry(0.5, 0.4), TEL.cl([0xd83a2a, 0xf0e8d8, 0x2a5a9a, 0xe8c030][i]), -1.0 + i * 0.66, 5.85, 0, { ns: 1 }); cyl(0.015, 0.015, 6.4, 1.25, 0.2, 0, RP, { mat: M.plain, S: 3, dir: [-0.2, 1, 0] }) }, { col: [0.35, 0.35] });
+    A(4.2, 6.4, 0, B.lamp, { col: [0.3, 0.3] }); light(X + 4.2, Z + 6.4, 3.3);
+    for (const [x, z, s, sd] of [[5.6, -6.4, 1.2, 3], [7.2, -4.6, 0.8, 5], [-7, -9.5, 1.0, 9], [4.4, 9.6, 0.9, 12]]) if (height(X + x, Z + z) > 0.3) A(x, z, sd, () => { rock(s, s * 0.7, s * 0.9, 0, s * 0.3, 0, TEL.RK, { seed: sd, det: 1 }); rock(s * 0.5, s * 0.4, s * 0.5, s * 0.9, s * 0.15, 0.2, TEL.RK, { seed: sd + 1 }) }, { col: [s * 0.9, s * 0.8] });
+    for (const [n, x, z, r, c] of [['firewood', -7.4, -1.6, 0.3, 0.8], ['bench', -6.6, 8.6, 0.25, 0.7], ['flowers', -3.4, -4.6, 0, 0], ['flowers', 3.6, 4.4, 0, 0], ['barrel', 2.9, -3.4, 0, 0.5], ['crates', -9.4, 3.2, 0.5, 0.9]]) prop(n, X + x, Z + z, r, c);
+    TEL.end();
+    KTEL.pave(X, Z, 30, (x, z) => onPath(x, z, 1.5) || Math.hypot(x, z) < 4); }
+  // ================= a favágócéh udvara (Ezüsterdő) =================
+  { const X = KX + 150, Z = 203, FP = [], A = (x, z, ry, f, o = {}) => { FP.push([x, z, (o.col ? Math.max(o.col[0], o.col[1]) : 0.6) + 0.7]); return at(X + x, Z + z, ry, f, o) }, inYard = (x, z) => (x / 11) ** 2 + ((z - 6.5) / 6.5) ** 2 < 1;
+    KTEL.dec(inYard, X, Z, -12, -1, 12, 14, SZEP.T.dirt, 5, 0xc8b8a0);
+    TEL.begin(X, Z + 6);
+    A(5.5, 8.5, 0.2, () => { for (const s of [-1, 1]) for (const q of [-1, 1]) cyl(0.06, 0.07, 1.5, s * 1.1, 0, q * 0.45, WDD, { mat: M.plain, S: 5, dir: [0, 1, -q * 0.55] }); cyl(0.3, 0.33, 3.4, -1.7, 0.95, 0, L(0x7a5a36), { mat: M.plain, S: 8, dir: [1, 0, 0] }); for (const s of [-1.7, 1.7]) cyl(0.3, 0.3, 0.02, s, 0.95, 0, L(0xd8b888), { mat: M.plain, S: 8, dir: [1, 0, 0] });
+      met(0.03, 0.5, 1.9, 0.3, 1.15, 0, L(0xb8bcc4), { r: [0.5, 0, 0] }); for (const q of [-1, 1]) wood(0.06, 0.4, 0.06, 0.3, 1.75 + q * 0.42, q * 0.95, { c: WDD }) }, { col: [1.8, 0.7] });
+    A(-7, 6.6, 0, () => { cyl(0.5, 0.56, 0.7, 0, 0, 0, L(0x7a5a36), { mat: M.plain, S: 9 }); cyl(0.5, 0.5, 0.02, 0, 0.7, 0, L(0xd8b888), { mat: M.plain, S: 9 }); cyl(0.03, 0.035, 1.0, 0.1, 0.62, 0, WDD, { mat: M.plain, S: 4, dir: [0.5, 1, 0.2] }); met(0.34, 0.24, 0.05, 0.08, 0.6, 0, L(0xb8bcc4), { r: [0, 0, 0.45] }); for (const [x, z] of [[0.9, 0.4], [1.2, -0.3], [-0.8, 0.7]]) wood(0.5, 0.22, 0.2, x, 0, z, { c: L(0xc8a878), r: [0, x * 2, 0] }) }, { col: [0.6, 0.6] });
+    A(8.6, 11.6, -0.3, () => { for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) wood(k % 2 ? 2.6 : 0.5, 0.12, k % 2 ? 0.5 : 2.6, k % 2 ? 0 : -0.9 + i * 0.6, 0.1 + k * 0.14, k % 2 ? -0.9 + i * 0.6 : 0, { c: L(i % 2 ? 0xc8a878 : 0xb89868) }); for (const s of [-1, 1]) wood(0.2, 0.1, 2.6, s * 0.9, 0, 0, { c: WDD }) }, { col: [1.4, 1.4] });
+    A(3.4, -1.4, 0, B.lamp, { col: [0.3, 0.3] }); light(X + 3.4, Z - 1.4, 3.3);
+    for (const [n, x, z, r, c] of [['logs', -10, 10.6, 0.4, 1.0], ['logs', -9.6, 1.8, 1.4, 1.0], ['cart', -2.4, 11.6, 0.5, 1.1], ['stump', 12.4, 9.4, 0, 0.5], ['stump', -13.2, 6.2, 0, 0.5], ['firewood', 7.6, 1.6, 0.2, 0.8]]) { FP.push([x, z, 1.4]); prop(n, X + x, Z + z, r, c) }
+    TEL.end();
+    KTEL.pave(X, Z, 20, (x, z) => inYard(x, z) || FP.some(p => Math.hypot(x - p[0], z - p[1]) < p[2])); }
+}
+KTEL.rehome();
 // ================= v91: a helyi mentés újratöltése, miután minden modul felvette a saját tárgyait
 // A korai applySave(localD) a késői modulok (pl. Hajnalföld) előtt fut, és eldobja a még ismeretlen tárgyakat
 // (táska, bank, felszerelés), megbízást és háziállatot; utána a csonka állapot visszamentődött. Itt már minden
